@@ -618,6 +618,9 @@ pkgs.testers.runNixOSTest {
         machine.fail(state_command(0, "promoter", remove))
         stop_grant = {**ops[0], "operation": "herdr-stop"}
         remove_grant = {**ops[0], "operation": "herdr-remove"}
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [remove_grant]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        machine.fail(state_command(0, "promoter", remove))  # Running root cannot be removed.
         save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [stop_grant]})
         machine.succeed(f"incus file push {herdr_policy} {target}")
         machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(instance_at), "2000-01-01T00:00:00Z")))
