@@ -8,30 +8,29 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.vm_harness import managed_development, runner
-from tests.vm_harness.test_managed_regression import DIGEST, DRV, OUTPUT, REVISION, receipt
+from tests.vm_harness import managed_development, runner, test_managed_regression
 
 SOURCE = Path("/nix/store/" + "c" * 32 + "-source")
 
 
 class ManagedDevelopmentTests(unittest.TestCase):
     def test_dirty_checkout_uses_snapshot_not_mutable_worktree(self):
-        record = receipt("native-instance", ("native_instance_scenario",))
+        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario",))
         record["source_revision"] = "unavailable"
         with (
-            patch.object(managed_development, "snapshot", return_value=(SOURCE, DIGEST)),
-            patch.object(managed_development, "evaluate", return_value=DRV) as evaluate,
-            patch.object(managed_development.managed, "build", return_value=(OUTPUT, "fresh")) as build,
+            patch.object(managed_development, "snapshot", return_value=(SOURCE, test_managed_regression.DIGEST)),
+            patch.object(managed_development, "evaluate", return_value=test_managed_regression.DRV) as evaluate,
+            patch.object(managed_development.managed, "build", return_value=(test_managed_regression.OUTPUT, "fresh")) as build,
             patch.object(managed_development.managed, "read_receipt", return_value=record),
             contextlib.redirect_stdout(io.StringIO()) as stdout,
             contextlib.redirect_stderr(io.StringIO()),
         ):
             code = managed_development.run(
-                Path("."), {}, lambda: runner.Provenance(REVISION, True, DIGEST), "native-instance",
+                Path("."), {}, lambda: runner.Provenance(test_managed_regression.REVISION, True, test_managed_regression.DIGEST), "native-instance",
             )
         self.assertEqual(code, 0)
         evaluate.assert_called_once_with(Path("."), {}, SOURCE, "testenv-managed-native-instance")
-        build.assert_called_once_with(Path("."), {}, DRV)
+        build.assert_called_once_with(Path("."), {}, test_managed_regression.DRV)
         report = json.loads(stdout.getvalue())
         self.assertEqual(report["profile"], "managed_fixture_development")
         self.assertEqual(report["source_revision"], "unavailable")
@@ -41,17 +40,17 @@ class ManagedDevelopmentTests(unittest.TestCase):
         self.assertEqual(report["host_teardown"], "not_verified")
 
     def test_clean_revision_receipt_cannot_substitute_for_snapshot(self):
-        record = receipt("native-instance", ("native_instance_scenario",))
+        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario",))
         with (
-            patch.object(managed_development, "snapshot", return_value=(SOURCE, DIGEST)),
-            patch.object(managed_development, "evaluate", return_value=DRV),
-            patch.object(managed_development.managed, "build", return_value=(OUTPUT, "fresh")),
+            patch.object(managed_development, "snapshot", return_value=(SOURCE, test_managed_regression.DIGEST)),
+            patch.object(managed_development, "evaluate", return_value=test_managed_regression.DRV),
+            patch.object(managed_development.managed, "build", return_value=(test_managed_regression.OUTPUT, "fresh")),
             patch.object(managed_development.managed, "read_receipt", return_value=record),
             contextlib.redirect_stdout(io.StringIO()) as stdout,
             contextlib.redirect_stderr(io.StringIO()),
         ):
             code = managed_development.run(
-                Path("."), {}, lambda: runner.Provenance(REVISION, True, DIGEST), "native-instance",
+                Path("."), {}, lambda: runner.Provenance(test_managed_regression.REVISION, True, test_managed_regression.DIGEST), "native-instance",
             )
         self.assertEqual(code, 1)
         self.assertEqual(json.loads(stdout.getvalue())["results"][0]["failure_stage"], "receipt")
@@ -67,9 +66,9 @@ class ManagedDevelopmentTests(unittest.TestCase):
 
     def test_evaluation_pins_path_and_disables_lock_writes(self):
         with patch.object(managed_development.subprocess, "run", return_value=subprocess.CompletedProcess(
-            [], 0, DRV, "",
+            [], 0, test_managed_regression.DRV, "",
         )) as run:
-            self.assertEqual(managed_development.evaluate(Path("."), {}, SOURCE, "fixed"), DRV)
+            self.assertEqual(managed_development.evaluate(Path("."), {}, SOURCE, "fixed"), test_managed_regression.DRV)
         command = run.call_args.args[0]
         self.assertIn(f"path:{SOURCE}#fixed.drvPath", command)
         self.assertIn("--no-write-lock-file", command)
