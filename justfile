@@ -75,6 +75,10 @@ testenv-worker-lifecycle:
 testenv-managed-native-instance:
     @python3 tests/vm_harness/runner.py managed-test native-instance
 
+# Fixed offline joined workload/Herdr lifecycle in the managed worker.
+testenv-managed-native-joined-lifecycle:
+    @python3 tests/vm_harness/runner.py managed-test native-joined-lifecycle
+
 testenv-payload-transfer:
     env -u NIX_CONFIG -u NIX_REMOTE -u QEMU_OPTS -u QEMU_KERNEL_PARAMS -u SSH_AUTH_SOCK -u INCUS_SOCKET -u INCUS_DIR nix build --no-link --no-update-lock-file --option sandbox true --option builders "" --print-out-paths .#testenv-payload-transfer
 
