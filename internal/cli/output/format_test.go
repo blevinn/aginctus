@@ -25,7 +25,9 @@ type fixture struct {
 func testDocument() fixture {
 	return fixture{
 		TypeMeta: api.NewTypeMeta("FixtureList"),
-		Items:    []struct{ Name string `json:"name"` }{},
+		Items: []struct {
+			Name string `json:"name"`
+		}{},
 		Internal: "never-serialize",
 	}
 }

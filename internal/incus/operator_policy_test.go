@@ -17,18 +17,18 @@ func TestProposedRestrictedOperatorConfigHasNarrowExplicitGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 	for k, want := range map[string]string{
-		"user.aginctus.managed": "true",
-		"user.aginctus.resource": "deployment-project",
-		"user.aginctus.deployment": "aginctus",
-		"restricted": "true",
-		"restricted.devices.nic": "managed",
-		"restricted.devices.disk": "managed",
-		"restricted.networks.access": "hm-mgmt",
+		"user.aginctus.managed":           "true",
+		"user.aginctus.resource":          "deployment-project",
+		"user.aginctus.deployment":        "aginctus",
+		"restricted":                      "true",
+		"restricted.devices.nic":          "managed",
+		"restricted.devices.disk":         "managed",
+		"restricted.networks.access":      "hm-mgmt",
 		"restricted.storage-pools.access": "default",
-		"features.images": "true",
-		"features.profiles": "true",
-		"features.storage.volumes": "true",
-		"features.networks": "false",
+		"features.images":                 "true",
+		"features.profiles":               "true",
+		"features.storage.volumes":        "true",
+		"features.networks":               "false",
 	} {
 		if cfg[k] != want {
 			t.Fatalf("%s: got %q, want %q", k, cfg[k], want)
@@ -65,7 +65,7 @@ func TestRestrictedOperatorAssessmentRejectsPolicyWeakeningAndOwnershipChanges(t
 	candidate, _ := scope.ProposedRestrictedOperatorConfig("hm-mgmt", "default")
 	for _, tc := range []struct {
 		name, key, value string
-		want ProjectAssessment
+		want             ProjectAssessment
 	}{
 		{"unrestricted", "restricted", "false", ProjectDrift},
 		{"different bridge", "restricted.networks.access", "other-bridge", ProjectDrift},

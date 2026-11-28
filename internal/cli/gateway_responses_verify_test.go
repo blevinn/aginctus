@@ -31,7 +31,7 @@ func TestGatewayResponsesVerifyFromStdin(t *testing.T) {
 		t.Fatalf("unsupported activation option accepted: %d %q", code, message)
 	}
 	secret := "SECRET_RESPONSE_PAYLOAD"
-	if code, out, message := run("data: " + secret + "\n\n", "responses", "verify"); code != 1 ||
+	if code, out, message := run("data: "+secret+"\n\n", "responses", "verify"); code != 1 ||
 		out != "" || strings.Contains(message, secret) || !strings.Contains(message, "contract") {
 		t.Fatalf("invalid stream leaked payload or passed: code=%d out=%q err=%q", code, out, message)
 	}

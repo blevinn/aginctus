@@ -27,13 +27,16 @@ func TestWorkerLeavesAreInaccessibleFromHelpAndInvalidArguments(t *testing.T) {
 		services := workerServices{
 			getenv: func(string) string { t.Fatal("read privileged environment"); return "" },
 			preflight: func(context.Context, testenv.TrustedIncusPreflightOptions) (testenv.IncusWorkerPreflightReport, error) {
-				t.Fatal("contacted preflight backend"); return testenv.IncusWorkerPreflightReport{}, nil
+				t.Fatal("contacted preflight backend")
+				return testenv.IncusWorkerPreflightReport{}, nil
 			},
 			accept: func(context.Context, testenv.IncusAcceptanceOptions) (testenv.IncusAcceptanceReport, error) {
-				t.Fatal("contacted acceptance backend"); return testenv.IncusAcceptanceReport{}, nil
+				t.Fatal("contacted acceptance backend")
+				return testenv.IncusAcceptanceReport{}, nil
 			},
 			sweep: func(context.Context, testenv.TrustedIncusSweepOptions, time.Time) (testenv.IncusReconcileResult, error) {
-				t.Fatal("contacted recovery backend"); return testenv.IncusReconcileResult{}, nil
+				t.Fatal("contacted recovery backend")
+				return testenv.IncusReconcileResult{}, nil
 			},
 			now: time.Now,
 		}
@@ -56,7 +59,9 @@ func TestWorkerPreflightRedactsErrorAndPreservesInspection(t *testing.T) {
 			return testenv.IncusWorkerPreflightReport{}, errors.New("private-credential-bearing-daemon-diagnostic")
 		}
 		args := []string{"worker", "preflight"}
-		if inspect { args = append(args, "--pool-fingerprint") }
+		if inspect {
+			args = append(args, "--pool-fingerprint")
+		}
 		var out, stderr bytes.Buffer
 		code := executeWithServices(context.Background(), args, strings.NewReader(""), &out, &stderr, services)
 		if code != 1 || !strings.Contains(out.String(), `"status":"fail"`) ||
@@ -69,8 +74,8 @@ func TestWorkerPreflightRedactsErrorAndPreservesInspection(t *testing.T) {
 func TestWorkerSweepCountsAndFailureRedaction(t *testing.T) {
 	services := defaultWorkerServices()
 	env := map[string]string{
-		"AGINCTUS_TESTENV_WORKER_SOCKET": "/var/lib/incus/unix.socket",
-		"AGINCTUS_TESTENV_WORKER_POOL": "testenv",
+		"AGINCTUS_TESTENV_WORKER_SOCKET":   "/var/lib/incus/unix.socket",
+		"AGINCTUS_TESTENV_WORKER_POOL":     "testenv",
 		"AGINCTUS_TESTENV_POLICY_KEY_FILE": "/run/credentials/key",
 	}
 	services.getenv = func(k string) string { return env[k] }
@@ -90,7 +95,8 @@ func TestWorkerSweepCountsAndFailureRedaction(t *testing.T) {
 	services.sweep = func(context.Context, testenv.TrustedIncusSweepOptions, time.Time) (testenv.IncusReconcileResult, error) {
 		return testenv.IncusReconcileResult{Scanned: 1, Failed: 1}, errors.New("token=secret /pilot/path")
 	}
-	out.Reset(); stderr.Reset()
+	out.Reset()
+	stderr.Reset()
 	if code := executeWithServices(context.Background(), args, strings.NewReader(""), &out, &stderr, services); code != 1 ||
 		!strings.Contains(out.String(), "failed=1") || strings.Contains(out.String()+stderr.String(), "secret") ||
 		strings.Contains(out.String()+stderr.String(), "/pilot/path") {

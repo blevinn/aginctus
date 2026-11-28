@@ -15,7 +15,7 @@ import (
 // obtain Incus access or start a disposable VM.
 type Actions struct {
 	Execute func(context.Context, string, string, io.Writer, io.Writer) error
-	Serve func(context.Context, io.Reader, io.Writer) error
+	Serve   func(context.Context, io.Reader, io.Writer) error
 }
 
 func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, actions Actions) int {

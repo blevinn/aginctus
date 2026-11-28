@@ -20,7 +20,9 @@ var inspectIncusNetworks = func(ctx context.Context) ([]byte, error) {
 	}
 	return output, nil
 }
+
 type inspectedNetwork = networkops.InspectedNetwork
+
 func runNetworkStatus(ctx context.Context, args []string, stdout, stderr io.Writer, effective *config.Config) int {
 	return networkops.RunNetworkStatus(ctx, args, stdout, stderr, effective, inspectIncusNetworks)
 }

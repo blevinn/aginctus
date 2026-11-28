@@ -18,17 +18,17 @@ const maxRestrictedOperatorConfigBytes = 48 << 10
 // The server/project are still independently verified by Incus; this file is
 // not an authorization grant.
 type RestrictedOperatorReadConfig struct {
-	APIVersion string `json:"apiVersion"`
-	Endpoint string `json:"endpoint"`
-	Project string `json:"project"`
-	ServerCertificatePEM string `json:"serverCertificatePem"`
-	TrustedServerSHA256 string `json:"trustedServerSha256"`
-	ClientCertificatePEM string `json:"clientCertificatePem"`
-	ClientPrivateKeyPEM string `json:"clientPrivateKeyPem"`
-	StateServiceEndpoint string `json:"stateServiceEndpoint,omitempty"`
+	APIVersion                 string `json:"apiVersion"`
+	Endpoint                   string `json:"endpoint"`
+	Project                    string `json:"project"`
+	ServerCertificatePEM       string `json:"serverCertificatePem"`
+	TrustedServerSHA256        string `json:"trustedServerSha256"`
+	ClientCertificatePEM       string `json:"clientCertificatePem"`
+	ClientPrivateKeyPEM        string `json:"clientPrivateKeyPem"`
+	StateServiceEndpoint       string `json:"stateServiceEndpoint,omitempty"`
 	StateServiceCertificatePEM string `json:"stateServiceCertificatePem,omitempty"`
-	StateServiceSHA256 string `json:"stateServiceSha256,omitempty"`
-	ConfiguredCandidateFile string `json:"configuredCandidateFile,omitempty"`
+	StateServiceSHA256         string `json:"stateServiceSha256,omitempty"`
+	ConfiguredCandidateFile    string `json:"configuredCandidateFile,omitempty"`
 }
 
 const RestrictedOperatorReadConfigVersion = "aginctus.dev/restricted-operator-read/v1alpha1"
@@ -45,7 +45,9 @@ func ReadRestrictedOperatorReadConfig(path string) (RestrictedOperatorReadConfig
 		return invalid()
 	}
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil { return invalid() }
+	if err != nil {
+		return invalid()
+	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() ||
@@ -54,14 +56,20 @@ func ReadRestrictedOperatorReadConfig(path string) (RestrictedOperatorReadConfig
 		return invalid()
 	}
 	owner, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || owner.Uid != uint32(os.Geteuid()) { return invalid() }
+	if !ok || owner.Uid != uint32(os.Geteuid()) {
+		return invalid()
+	}
 	raw, err := io.ReadAll(io.LimitReader(file, maxRestrictedOperatorConfigBytes+1))
 	if err != nil || len(raw) == 0 || len(raw) > maxRestrictedOperatorConfigBytes {
 		return invalid()
 	}
-	if rejectCandidateDuplicateKeys(raw) != nil { return invalid() }
+	if rejectCandidateDuplicateKeys(raw) != nil {
+		return invalid()
+	}
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil { return invalid() }
+	if json.Unmarshal(raw, &fields) != nil {
+		return invalid()
+	}
 	// An all-or-none optional state block avoids quietly dropping one
 	// source and accidentally presenting partial state as complete.
 	keys := []string{
@@ -72,7 +80,9 @@ func ReadRestrictedOperatorReadConfig(path string) (RestrictedOperatorReadConfig
 		keys = append(keys, "stateServiceEndpoint", "stateServiceCertificatePem",
 			"stateServiceSha256", "configuredCandidateFile")
 	}
-	if candidateKeys(fields, keys...) != nil { return invalid() }
+	if candidateKeys(fields, keys...) != nil {
+		return invalid()
+	}
 	var selected RestrictedOperatorReadConfig
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -82,8 +92,8 @@ func ReadRestrictedOperatorReadConfig(path string) (RestrictedOperatorReadConfig
 		selected.ServerCertificatePEM == "" || selected.TrustedServerSHA256 == "" ||
 		selected.ClientCertificatePEM == "" || selected.ClientPrivateKeyPEM == "" ||
 		(len(fields) == 11 && (selected.StateServiceEndpoint == "" ||
-		selected.StateServiceCertificatePEM == "" || selected.StateServiceSHA256 == "" ||
-		selected.ConfiguredCandidateFile == "")) {
+			selected.StateServiceCertificatePEM == "" || selected.StateServiceSHA256 == "" ||
+			selected.ConfiguredCandidateFile == "")) {
 		return invalid()
 	}
 	return selected, nil
@@ -93,8 +103,8 @@ func (c RestrictedOperatorReadConfig) Connection() ExplicitRestrictedIncusConnec
 	return ExplicitRestrictedIncusConnection{
 		URL: c.Endpoint, Project: c.Project,
 		ServerCertificatePEM: c.ServerCertificatePEM,
-		TrustedServerSHA256: c.TrustedServerSHA256,
+		TrustedServerSHA256:  c.TrustedServerSHA256,
 		ClientCertificatePEM: c.ClientCertificatePEM,
-		ClientPrivateKeyPEM: c.ClientPrivateKeyPEM,
+		ClientPrivateKeyPEM:  c.ClientPrivateKeyPEM,
 	}
 }

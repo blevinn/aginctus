@@ -17,14 +17,14 @@ import (
 // GatewayProvisionActions restricts credential handoff to the already-owned
 // running target and explicitly discovered management-network service.
 type GatewayProvisionActions struct {
-	CheckWorkload func(context.Context, string, string) (bool, error)
-	InspectProjects func(context.Context) ([]byte, error)
+	CheckWorkload    func(context.Context, string, string) (bool, error)
+	InspectProjects  func(context.Context) ([]byte, error)
 	InspectInstances func(context.Context, string) ([]byte, error)
-	Service func(string) bool
-	Provision func(context.Context, string, []byte) error
+	Service          func(string) bool
+	Provision        func(context.Context, string, []byte) error
 }
 type GatewayStatusProject struct {
-	Name string `json:"name"`
+	Name   string            `json:"name"`
 	Config map[string]string `json:"config"`
 }
 

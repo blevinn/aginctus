@@ -24,12 +24,16 @@ func (s ExplicitConfiguredCandidateFile) ReadConfigured(ctx context.Context, enr
 		return fail()
 	}
 	candidate, err := ReadCandidateFile(s.AbsolutePath)
-	if err != nil { return fail() }
+	if err != nil {
+		return fail()
+	}
 	// The binding is an identity comparison, NOT proof that the caller is
 	// authorized. VerifiedConfiguredReadModel supplies that external proof.
 	if _, err := SelectCandidate(candidate, enrolled, enrolled.Binding); err != nil {
 		return fail()
 	}
-	if err := ctx.Err(); err != nil { return Candidate{}, err }
+	if err := ctx.Err(); err != nil {
+		return Candidate{}, err
+	}
 	return candidate, nil
 }

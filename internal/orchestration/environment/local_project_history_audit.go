@@ -39,8 +39,8 @@ func (s *LocalProjectStateStore) AuditLocalPublishedHistory(ctx context.Context,
 	}
 	out := LocalHistoryAudit{
 		EnvironmentID: enrolled.ID,
-		ServerID: enrolled.Binding.ServerID,
-		Project: enrolled.Binding.Project,
+		ServerID:      enrolled.Binding.ServerID,
+		Project:       enrolled.Binding.Project,
 	}
 	active, _, err := s.readNamespace(ctx, enrolled)
 	if err != nil {

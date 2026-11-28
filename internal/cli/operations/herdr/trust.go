@@ -20,11 +20,11 @@ type GuestExec func(context.Context, string, string, ...string) (string, int, er
 
 // Actions exposes only the pre-verified guest and instance capabilities.
 type Actions struct {
-	AuthorizeExec GuestExec
-	TrustExec GuestExec
-	MachineExec GuestExec
+	AuthorizeExec    GuestExec
+	TrustExec        GuestExec
+	MachineExec      GuestExec
 	CheckRunningPair func(context.Context, string, string, string) error
-	PinHost func(context.Context, *config.Config, string) error
+	PinHost          func(context.Context, *config.Config, string) error
 }
 
 // Authorization gives a workload only the managed public client key, never a

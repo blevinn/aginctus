@@ -49,7 +49,7 @@ func ReadLocalFixtureRevisionStatus(
 	defer transport.CloseIdleConnections()
 	client := &http.Client{
 		Transport: transport,
-		Timeout: 5 * time.Second,
+		Timeout:   5 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return errors.New("fixture redirects forbidden")
 		},

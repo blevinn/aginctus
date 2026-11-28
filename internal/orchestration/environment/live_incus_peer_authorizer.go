@@ -32,9 +32,9 @@ type RestrictedIncusTrustReader interface {
 // is a project grant. This authorizer cannot itself deploy the service or
 // prove that a selected Incus authorization driver enforces these records.
 type LiveIncusPeerAuthorizer struct {
-	Reader RestrictedIncusTrustReader
+	Reader                        RestrictedIncusTrustReader
 	PinnedServerCertificateSHA256 string
-	Project string
+	Project                       string
 }
 
 func (a LiveIncusPeerAuthorizer) AuthorizeProjectPeer(
@@ -50,11 +50,13 @@ func (a LiveIncusPeerAuthorizer) AuthorizeProjectPeer(
 	// Recheck current, restricted project scope for the service's OWN Incus
 	// connection; an administrator-selected project is never good enough.
 	verifier := RestrictedIncusProjectVerifier{
-		Observer: a.Reader,
+		Observer:                      a.Reader,
 		PinnedServerCertificateSHA256: a.PinnedServerCertificateSHA256,
 	}
 	binding, err := verifier.VerifyProject(ctx, a.Project)
-	if err != nil || binding.Project != a.Project { return deny() }
+	if err != nil || binding.Project != a.Project {
+		return deny()
+	}
 	sum := sha256.Sum256(peer.Raw)
 	fingerprint := hex.EncodeToString(sum[:])
 	record, etag, err := a.Reader.GetCertificate(fingerprint)
@@ -72,6 +74,8 @@ func (a LiveIncusPeerAuthorizer) AuthorizeProjectPeer(
 	}
 	// No stale cached trust records: the handler invokes this method again
 	// after the published read. Do not publish on cancellation either.
-	if ctx.Err() != nil { return deny() }
+	if ctx.Err() != nil {
+		return deny()
+	}
 	return binding, nil
 }

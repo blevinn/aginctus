@@ -24,10 +24,10 @@ func newRootCommand(stdin io.Reader, stdout, stderr io.Writer) *cobra.Command {
 
 func newRootCommandWithServices(stdin io.Reader, stdout, stderr io.Writer, services workerServices) *cobra.Command {
 	root := &cobra.Command{
-		Use: "aginctus-testenv",
-		Short: "Operator tools for isolated test environments",
+		Use:           "aginctus-testenv",
+		Short:         "Operator tools for isolated test environments",
 		SilenceErrors: true,
-		SilenceUsage: true,
+		SilenceUsage:  true,
 	}
 	root.SetIn(stdin)
 	root.SetOut(stdout)

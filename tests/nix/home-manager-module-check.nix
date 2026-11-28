@@ -211,7 +211,10 @@ let
         name = "development";
         serverId = "verified-incus-server";
         project = "dev_team";
-        workloads = [ candidateWorkload (candidateWorkload // { id = "other"; }) ];
+        workloads = [
+          candidateWorkload
+          (candidateWorkload // { id = "other"; })
+        ];
       };
     };
   };
@@ -336,8 +339,10 @@ assert !(builtins.hasAttr "aginctus/workload-candidate.json" disabled.xdg.config
 assert !(builtins.hasAttr "aginctus/workload-candidate.json" enabled.xdg.configFile);
 assert !(builtins.hasAttr "aginctus/environment-candidate.json" enabled.xdg.configFile);
 assert !(builtins.hasAttr "aginctus/environment-candidate.json" withCandidate.xdg.configFile);
-assert builtins.hasAttr "aginctus/environment-candidate.json" withEnvironmentCandidate.xdg.configFile;
-assert !(builtins.hasAttr "aginctus/workload-candidate.json" withEnvironmentCandidate.xdg.configFile);
+assert builtins.hasAttr "aginctus/environment-candidate.json"
+  withEnvironmentCandidate.xdg.configFile;
+assert
+  !(builtins.hasAttr "aginctus/workload-candidate.json" withEnvironmentCandidate.xdg.configFile);
 assert lib.all (a: a.assertion) withEnvironmentCandidate.assertions;
 assert lib.any (a: !a.assertion) environmentDefaultProject.assertions;
 assert lib.any (a: !a.assertion) bothCandidateSources.assertions;
@@ -442,7 +447,9 @@ pkgs.runCommand "aginctus-home-manager-operator-contract"
       and .workloads[0].ensureRunning == false
     ' "$candidate" > /dev/null
 
-    environment_candidate="${withEnvironmentCandidate.xdg.configFile."aginctus/environment-candidate.json".source}"
+    environment_candidate="${
+      withEnvironmentCandidate.xdg.configFile."aginctus/environment-candidate.json".source
+    }"
     test -f "$environment_candidate"
     jq --arg sha "${candidateFingerprint}" -e '
       .apiVersion == "aginctus.dev/environment/v1alpha1"

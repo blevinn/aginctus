@@ -55,14 +55,14 @@ func TestAcceptedRevisionRejectsForgedChainAndBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, modify := range []func(*AcceptedRevision){
-		func(r *AcceptedRevision){r.ID = strings.Repeat("f",64)},
-		func(r *AcceptedRevision){r.CandidateDigest = strings.Repeat("c",64)},
-		func(r *AcceptedRevision){r.Generation++},
-		func(r *AcceptedRevision){r.ParentID = strings.Repeat("0",64)},
-		func(r *AcceptedRevision){r.ServerID = "other-server"},
-		func(r *AcceptedRevision){r.Project = "default"},
-		func(r *AcceptedRevision){r.EnvironmentID = "other"},
-		func(r *AcceptedRevision){r.APIVersion = "unknown"},
+		func(r *AcceptedRevision) { r.ID = strings.Repeat("f", 64) },
+		func(r *AcceptedRevision) { r.CandidateDigest = strings.Repeat("c", 64) },
+		func(r *AcceptedRevision) { r.Generation++ },
+		func(r *AcceptedRevision) { r.ParentID = strings.Repeat("0", 64) },
+		func(r *AcceptedRevision) { r.ServerID = "other-server" },
+		func(r *AcceptedRevision) { r.Project = "default" },
+		func(r *AcceptedRevision) { r.EnvironmentID = "other" },
+		func(r *AcceptedRevision) { r.APIVersion = "unknown" },
 	} {
 		corrupt := rev
 		modify(&corrupt)

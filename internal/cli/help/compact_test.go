@@ -21,10 +21,16 @@ func TestRenderBasicBudgetAndNavigation(t *testing.T) {
 		})
 	}
 	var out bytes.Buffer
-	if err := RenderBasic(root, &out); err != nil { t.Fatal(err) }
-	if strings.Count(out.String(), "\n") > BasicHelpMaxLines { t.Fatal("line budget violated") }
+	if err := RenderBasic(root, &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out.String(), "\n") > BasicHelpMaxLines {
+		t.Fatal("line budget violated")
+	}
 	for _, name := range []string{"environment", "gateway", "workload"} {
-		if !strings.Contains(out.String(), name) { t.Errorf("missing %q", name) }
+		if !strings.Contains(out.String(), name) {
+			t.Errorf("missing %q", name)
+		}
 	}
 }
 
@@ -37,37 +43,52 @@ func TestRenderBasicRejectsOverflowWithoutPartialOutput(t *testing.T) {
 	if err := RenderBasic(root, &out); err == nil || !strings.Contains(err.Error(), "35") {
 		t.Fatalf("expected explicit overflow error, got %v", err)
 	}
-	if out.Len() != 0 { t.Fatalf("must not emit truncated help: %s", out.String()) }
+	if out.Len() != 0 {
+		t.Fatalf("must not emit truncated help: %s", out.String())
+	}
 }
 
 func TestRenderBasicPrioritizesRequiredFlags(t *testing.T) {
 	leaf := &cobra.Command{Use: "create NAME", Short: "Create an environment"}
 	leaf.Flags().String("project", "", "Incus project")
-	if err := leaf.MarkFlagRequired("project"); err != nil { t.Fatal(err) }
+	if err := leaf.MarkFlagRequired("project"); err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 30; i++ {
 		leaf.Flags().String(fmt.Sprintf("advanced-%02d", i), "", "Advanced setting")
 	}
 	leaf.Flags().Bool("dry-run", false, "Preview changes")
 	var out bytes.Buffer
-	if err := RenderBasic(leaf, &out); err != nil { t.Fatal(err) }
+	if err := RenderBasic(leaf, &out); err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(out.String(), "--project string (required)") {
 		t.Fatalf("required flag lost: %s", out.String())
 	}
 	if strings.Contains(out.String(), "advanced-01") {
 		t.Fatalf("advanced flag leaked into compact help: %s", out.String())
 	}
-	if strings.Count(out.String(), "\n") > BasicHelpMaxLines { t.Fatal("over budget") }
+	if strings.Count(out.String(), "\n") > BasicHelpMaxLines {
+		t.Fatal("over budget")
+	}
 }
 
 func TestRenderBasicRejectsOverWideUnbreakableCommand(t *testing.T) {
 	leaf := &cobra.Command{Use: strings.Repeat("a", BasicHelpWidth+1)}
 	var out bytes.Buffer
-	if err := RenderBasic(leaf, &out); err == nil { t.Fatal("expected width error") }
-	if out.Len() != 0 { t.Fatal("renderer wrote invalid partial output") }
+	if err := RenderBasic(leaf, &out); err == nil {
+		t.Fatal("expected width error")
+	}
+	if out.Len() != 0 {
+		t.Fatal("renderer wrote invalid partial output")
+	}
 }
 
 func TestDisplayColumnsWideAndCombining(t *testing.T) {
-	for _, tc := range []struct{ input string; width int }{
+	for _, tc := range []struct {
+		input string
+		width int
+	}{
 		{"plain", 5},
 		{"界", 2},
 		{"e\u0301", 1},
@@ -88,5 +109,7 @@ func TestBasicHelpRejectsExcessCuratedFlagsInsteadOfTruncating(t *testing.T) {
 	if err := RenderBasic(leaf, &out); err == nil {
 		t.Fatal("expected budget failure for too many essential options")
 	}
-	if out.Len() != 0 { t.Fatal("overflow must not produce partial help") }
+	if out.Len() != 0 {
+		t.Fatal("overflow must not produce partial help")
+	}
 }

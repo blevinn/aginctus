@@ -13,7 +13,7 @@ import (
 // loading and of the aggregate orchestration implementation.
 type Run func(context.Context, io.Writer, io.Writer, *config.Config) int
 type Handlers struct {
-	Apply func(context.Context, bool, string, io.Writer, io.Writer, *config.Config) int
+	Apply  func(context.Context, bool, string, io.Writer, io.Writer, *config.Config) int
 	Remove Run
 	Status Run
 }

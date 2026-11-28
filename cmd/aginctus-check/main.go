@@ -111,10 +111,10 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if *coverageMode {
 		view := evidence.NormalizeCoverage(evidence.CoverageSelection{
 			HermeticJSON: *hermeticJSON, VMRunID: *coverageVMID,
-			VMRoot: filepath.Join(root, ".vm-harness-results"),
+			VMRoot:            filepath.Join(root, ".vm-harness-results"),
 			PilotTopologyJSON: *pilotJSON, OpenCodeRuntimeJSON: *runtimeJSON,
 			AcceptanceRunID: *localID,
-			AcceptanceRoot: os.Getenv("AGINCTUS_ACCEPTANCE_REPORT_ROOT"),
+			AcceptanceRoot:  os.Getenv("AGINCTUS_ACCEPTANCE_REPORT_ROOT"),
 		})
 		if *format == "json" {
 			err = evidence.WriteJSON(stdout, view)

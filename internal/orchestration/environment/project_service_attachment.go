@@ -20,15 +20,15 @@ import (
 // verified server identity and use an authorized ADMINISTRATIVE observation
 // connection. This is not a user-facing project authorization interface.
 type ProjectServiceAttachment struct {
-	Binding   Binding
+	Binding Binding
 	// LogicalProject is independently selected by the administrator. Empty is
 	// the legacy administrator-only same-project exercise, never delegation.
 	LogicalProject string
-	Instance  string
-	Pool      string
-	Volume    string
-	Device    string
-	MountPath string
+	Instance       string
+	Pool           string
+	Volume         string
+	Device         string
+	MountPath      string
 	// Network is the optional exact managed network for a single eth0 NIC.
 	Network string
 }

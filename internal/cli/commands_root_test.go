@@ -29,7 +29,7 @@ func TestCobraRootHelpAndErrorsDoNotLoadConfiguration(t *testing.T) {
 		{"version"},
 		{"--version"},
 		{"unknown"},
-		{"--configuration-file=","doctor"},
+		{"--configuration-file=", "doctor"},
 	} {
 		t.Run(strings.Join(args, "_"), func(t *testing.T) {
 			var out, errors bytes.Buffer

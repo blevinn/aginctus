@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/blevinn/aginctus/internal/config"
 	clioutput "github.com/blevinn/aginctus/internal/cli/output"
+	"github.com/blevinn/aginctus/internal/config"
 	"github.com/spf13/cobra"
 )
 

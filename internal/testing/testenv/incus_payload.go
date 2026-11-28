@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	guestPayloadPath      = "/run/aginctus-testenv-payload.bundle"
+	guestPayloadPath     = "/run/aginctus-testenv-payload.bundle"
 	maxGuestPayloadBytes = 1 << 20
 	guestPayloadTimeout  = 30 * time.Second
 )
