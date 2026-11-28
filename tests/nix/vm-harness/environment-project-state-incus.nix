@@ -941,10 +941,32 @@ pkgs.testers.runNixOSTest {
         machine.fail(domain_step("submitted", id=attempt, sequence=1, daemonOperationId="ffffffff-ffff-4fff-8fff-ffffffffffff"))
         machine.succeed(domain_step("applied", id=attempt, sequence=1))
         machine.succeed(domain_step("finish", id=attempt, sequence=1, succeeded=True))
-        attempt = json.loads(machine.succeed(domain_step("acquire")))["id"]
-        machine.succeed(domain_step("begin", id=attempt, action="deliver", sequence=1))
-        install_domain_policy([])
-        machine.fail(domain_step("check", id=attempt, sequence=1))
+        if startup:
+            # Exercise a partial destination last: an uncertain delivery must
+            # retain its journal fence rather than be repaired or overwritten.
+            install_domain_policy(successor_policy)
+            stop = command + "stop" + args
+            remove = command + "remove" + args
+            current = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip() for name in (pg, llm)]
+            identities = {}
+            for role, name in (("postgres", pg), ("litellm", llm)):
+                detail = json.loads(machine.succeed(f"incus query '/1.0/instances/{name}?project={gateway_project}'"))
+                identities[role] = (detail["config"]["volatile.uuid"], detail["created_at"])
+            machine.succeed(stop + " " + " ".join(map(shlex.quote, current)), timeout=150)
+            machine.succeed(removal("litellm"), timeout=180)
+            machine.succeed(removal("postgres"), timeout=180)
+            machine.succeed(command + "provision" + args, timeout=180)
+            new = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip() for name in (pg, llm)]
+            machine.succeed(f"printf synthetic-partial >{private}/partial-marker",
+                            f"incus file push --create-dirs {private}/partial-marker {pg}/run/aginctus/partial-marker {gateway_scope}")
+            machine.fail(republish + republish_args(current, new))
+            machine.succeed(f"incus file pull {pg}/run/aginctus/partial-marker {private}/partial-readback {gateway_scope}",
+                            f"cmp {private}/partial-marker {private}/partial-readback")
+        else:
+            attempt = json.loads(machine.succeed(domain_step("acquire")))["id"]
+            machine.succeed(domain_step("begin", id=attempt, action="deliver", sequence=1))
+            install_domain_policy([])
+            machine.fail(domain_step("check", id=attempt, sequence=1))
         install_domain_policy([deliver])
         machine.succeed(guest + " systemctl restart aginctus-project-state.service")
         machine.wait_until_succeeds(member_read + " | grep -x 200", timeout=30)
