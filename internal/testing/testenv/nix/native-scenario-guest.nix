@@ -12,7 +12,12 @@ let
   fixture =
     if joinedLifecycle then
       import ../../../../tests/nix/vm-harness/native-accepted-incus-observation-fixture.nix {
-        inherit self nixpkgs system joinedLifecycle;
+        inherit
+          self
+          nixpkgs
+          system
+          joinedLifecycle
+          ;
       }
     else
       import ../../../../tests/nix/vm-harness/native-instance-fixture.nix {

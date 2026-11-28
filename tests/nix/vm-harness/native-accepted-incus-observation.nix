@@ -8,7 +8,12 @@
 let
   pkgs = import nixpkgs { inherit system; };
   fixture = import ./native-accepted-incus-observation-fixture.nix {
-    inherit self nixpkgs system joinedLifecycle;
+    inherit
+      self
+      nixpkgs
+      system
+      joinedLifecycle
+      ;
   };
 in
 pkgs.testers.runNixOSTest {

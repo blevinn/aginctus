@@ -1,15 +1,24 @@
 # Gate E: local project state fixture and public CLI authority fail-closed behavior.
 # No real provider login, Incus host socket or credentials are required.
-{ self, nixpkgs, system }:
+{
+  self,
+  nixpkgs,
+  system,
+}:
 let
   pkgs = import nixpkgs { inherit system; };
 in
 pkgs.testers.runNixOSTest {
   name = "aginctus-acceptance-state-boundary";
   nodes.machine = { ... }: {
-    virtualisation = { memorySize = 3072; diskSize = 8192; cores = 2; };
+    virtualisation = {
+      memorySize = 3072;
+      diskSize = 8192;
+      cores = 2;
+    };
     environment.systemPackages = [
-      pkgs.jq self.packages.${system}.aginctus
+      pkgs.jq
+      self.packages.${system}.aginctus
       self.packages.${system}.state-project-fixture
     ];
     system.stateVersion = "26.05";

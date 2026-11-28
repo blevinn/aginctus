@@ -19,7 +19,14 @@ let
       "${nixpkgs}/nixos/modules/virtualisation/incus-virtual-machine.nix"
       (
         if nativeInstance || joinedLifecycle then
-          import ./native-scenario-guest.nix { inherit self nixpkgs system joinedLifecycle; }
+          import ./native-scenario-guest.nix {
+            inherit
+              self
+              nixpkgs
+              system
+              joinedLifecycle
+              ;
+          }
         else
           import ../../../../tests/nix/vm-harness/aginctus-host.nix { inherit self system; }
       )

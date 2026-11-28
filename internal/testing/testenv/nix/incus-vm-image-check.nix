@@ -7,15 +7,17 @@ let
   pkgs = import nixpkgs { inherit system; };
   guest = (import ./incus-vm-image.nix { inherit self nixpkgs system; }).guest;
   cfg = guest.config;
-  nativeCfg = (import ./incus-vm-image.nix {
-    inherit self nixpkgs system;
-    nativeInstance = true;
-  }).guest.config;
+  nativeCfg =
+    (import ./incus-vm-image.nix {
+      inherit self nixpkgs system;
+      nativeInstance = true;
+    }).guest.config;
   nativeService = nativeCfg.systemd.services.aginctus-testenv-native-instance;
-  joinedCfg = (import ./incus-vm-image.nix {
-    inherit self nixpkgs system;
-    joinedLifecycle = true;
-  }).guest.config;
+  joinedCfg =
+    (import ./incus-vm-image.nix {
+      inherit self nixpkgs system;
+      joinedLifecycle = true;
+    }).guest.config;
   joinedService = joinedCfg.systemd.services.aginctus-testenv-native-joined-lifecycle;
 in
 assert cfg.virtualisation.incus.enable;
