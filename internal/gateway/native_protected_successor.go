@@ -10,7 +10,6 @@ import (
 
 	"github.com/blevinn/aginctus/internal/filestate"
 	"github.com/blevinn/aginctus/internal/orchestration/environment"
-	"github.com/blevinn/aginctus/internal/orchestration/native"
 	"golang.org/x/sys/unix"
 )
 
