@@ -10,6 +10,18 @@ import time
 from pathlib import Path
 
 
+def assertion_line(command, output):
+    # Only the two fixed Go tests may project a numeric source line.
+    if command.endswith(" -test.run '^TestNativeInstanceVMAcceptance$'"):
+        filename = "instance_vm_test.go"
+    elif command.endswith(" -test.run '^TestLocalNativeJoinedWorkloadHerdrVM$' -test.timeout=200s"):
+        filename = "local_binding_vm_test.go"
+    else:
+        return None
+    match = re.search(r"(?m)^[ \t]*" + re.escape(filename) + r":([1-9][0-9]{0,3}):", output)
+    return match.group(1) if match else None
+
+
 class GuestFixture:
     def __init__(self):
         self.step = 0
@@ -30,16 +42,13 @@ class GuestFixture:
         self.step += 1
         result = self._run(command, timeout)
         if result.returncode != 0:
-            # Only the fixed Go acceptance command is eligible. Persist just
-            # the assertion's source line, never its text or command output.
-            if command.endswith(" -test.run '^TestNativeInstanceVMAcceptance$'"):
-                match = re.search(r"(?m)^[ \t]*instance_vm_test\.go:([1-9][0-9]{0,3}):", result.stdout)
-                if match:
-                    try:
-                        with Path("/run/aginctus-testenv-native-assertion").open("x", encoding="ascii") as evidence:
-                            evidence.write(match.group(1) + "\n")
-                    except OSError:
-                        pass
+            line = assertion_line(command, result.stdout)
+            if line is not None:
+                try:
+                    with Path("/run/aginctus-testenv-native-assertion").open("x", encoding="ascii") as evidence:
+                        evidence.write(line + "\n")
+                except OSError:
+                    pass
             raise RuntimeError(f"fixture command failed (exit {result.returncode})")
         return result.stdout
 
