@@ -62,6 +62,9 @@ func (c *acceptanceFake) ExecGuest(_ context.Context, _ string, argv []string) (
 			status := "1"
 			if c.assertionLine != "" {
 				status = "73"
+				if argv[8] == nativeJoinedUnit {
+					status = "94"
+				}
 			}
 			return VMExecResult{Stdout: "LoadState=loaded\nActiveState=failed\nSubState=failed\nResult=exit-code\nExecMainCode=1\nExecMainStatus=" + status + "\n"}, nil
 		}
@@ -479,5 +482,17 @@ func TestIncusAcceptanceJoinedScenarioAndCleanup(t *testing.T) {
 		if fail && r.FailureStage != "native_joined_lifecycle_scenario_unit_failed" {
 			t.Fatalf("wrong failure stage: %s", r.FailureStage)
 		}
+	}
+}
+
+func TestIncusAcceptanceJoinedAssertionLine(t *testing.T) {
+	c, b, cfg := acceptanceFixture(t)
+	cfg.Scenario = nativeJoinedScenario
+	c.badScenario = true
+	c.assertionLine = "134\n"
+	r, err := runAcceptanceFixture(t, b, cfg, func(IncusAcceptanceReport) error { return nil }, waitAcceptanceExpiry)
+	if err == nil || r.FailureStage != "native_joined_lifecycle_scenario_assertion_line_134" ||
+		checkStatus(r, "instance_cleanup") != "pass" || len(c.vms) != 1 {
+		t.Fatalf("joined failure lost diagnostic or cleanup: %+v %v", r, err)
 	}
 }
