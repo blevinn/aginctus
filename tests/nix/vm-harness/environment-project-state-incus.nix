@@ -732,6 +732,37 @@ pkgs.testers.runNixOSTest {
         machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(instance_at), "2000-01-01T00:00:00Z")))
         machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(volume_at), "2000-01-01T00:00:00Z")))
         machine.fail(state_command(0, "promoter", remove))
+        with subtest("recover an interrupted acknowledged Herdr stop"):
+            recover_grant = {**herdr_grant, "operation": "herdr-recover"}
+            save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [stop_grant, herdr_grant, ordinary]})
+            machine.succeed(f"incus file push {herdr_policy} {target}")
+            def herdr_step(name, **fields):
+                body = {"apiVersion": "aginctus.dev/project-native-execution/v1alpha1", "step": name,
+                        "revision": revisions[0], "workloadId": "herdr-client", "operation": "herdr-stop", **fields}
+                return coordination + " --data-binary " + shlex.quote(compact(body))
+            attempt = json.loads(machine.succeed(herdr_step("acquire")))["id"]
+            recover_herdr = herdr_inspect + " " + attempt + " --recover"
+            machine.fail(state_command(0, "member", recover_herdr))  # Inspection is not recovery authority.
+            save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [stop_grant, herdr_grant, ordinary, recover_grant]})
+            machine.succeed(f"incus file push {herdr_policy} {target}")
+            machine.fail(state_command(0, "member", recover_herdr))  # Active writer and missing task.
+            machine.succeed(herdr_step("begin", id=attempt, action="stop", sequence=1))
+            machine.fail(state_command(0, "member", recover_herdr))  # Unacknowledged effect.
+            herdr_update = shlex.quote("/1.0/instances/fixture-herdr/state?project=${project}")
+            submitted = json.loads(machine.succeed(f"{daemon}{herdr_update} -X PUT -d '{{\"action\":\"stop\",\"force\":true}}'"))
+            task = submitted["operation"].split("?")[0]
+            assert task.startswith("/1.0/operations/")
+            machine.succeed(herdr_step("submitted", id=attempt, sequence=1, daemonOperationId=task.rsplit("/", 1)[1]),
+                            f"{daemon}{task}/wait?project=${project} | jq -e '.metadata.status == \"Success\"'",
+                            herdr_step("applied", id=attempt, sequence=1))
+            machine.fail(state_command(0, "member", recover_herdr))  # A live session retains writer exclusion.
+            machine.succeed(guest + " systemctl restart aginctus-project-state.service")
+            result = json.loads(machine.succeed(state_command(0, "member", recover_herdr)))
+            assert result["recovered"] and result["operationId"] == attempt
+            assert machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{state_volume}?project=${project}' | jq -er '.created_at'").strip() == volume_at
+            restarted = json.loads(machine.succeed(state_command(0, "promoter", "reconcile " + select), timeout=90))
+            assert [effect["effect"]["action"] for effect in restarted["result"]["native"]["effects"]] == ["start"]
+            assert machine.succeed("incus exec fixture-herdr --project ${project} -- cat /var/lib/aginctus/state/system/wave2-marker").strip() == "retained-marker"
         stopped_herdr = json.loads(machine.succeed(state_command(0, "promoter", stop), timeout=90))
         assert [effect["effect"]["action"] for effect in stopped_herdr["result"]["native"]["effects"]] == ["stop"]
         assert not json.loads(machine.succeed(state_command(0, "promoter", stop)))["result"]["native"]["effects"]
