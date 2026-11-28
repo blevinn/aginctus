@@ -56,7 +56,7 @@ func NewAcceptance(handlers Handlers) *cobra.Command {
 func acceptanceFailureStage(stage string) string {
 	if suffix, ok := strings.CutPrefix(stage, "native_joined_lifecycle_scenario"); ok {
 		mapped := "native_instance_scenario" + suffix
-		if !strings.HasPrefix(suffix, "_assertion_line_") && acceptanceFailureStage(mapped) == mapped {
+		if acceptanceFailureStage(mapped) == mapped {
 			return stage
 		}
 		return "unknown"
