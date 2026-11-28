@@ -52,6 +52,11 @@ pkgs.testers.runNixOSTest {
   name = "aginctus-environment-project-state-incus";
   nodes.machine = { ... }: {
     system.stateVersion = "26.05";
+    networking.dhcpcd.allowInterfaces = [ "eth0" ];
+    boot.kernel.sysctl = {
+      "net.bridge.bridge-nf-call-iptables" = 0;
+      "net.bridge.bridge-nf-call-ip6tables" = 0;
+    };
     networking.nftables.enable = true;
     networking.firewall.interfaces.state-mgmt.allowedTCPPorts = [ 8443 ];
     networking.firewall.interfaces.gateway-mgmt = {
@@ -371,6 +376,7 @@ pkgs.testers.runNixOSTest {
             assert len(provisioned["result"]["native"]["effects"]) == 7
             repeated = json.loads(machine.succeed(command + "provision" + args, timeout=120))
             assert not repeated["result"]["native"]["effects"]
+            machine.succeed(command + "stage-runtime" + args, timeout=180)
             machine.succeed(f"incus list {gateway_scope} --format json | jq -e 'length == 2 and all(.[]; .status == \"Stopped\")'")
             machine.succeed(f"incus storage volume get default {volume} user.aginctus.environment-id {gateway_scope} | grep -Fx {gateway_env}")
             machine.fail(f"incus storage volume show default {volume} --project ${project}")
