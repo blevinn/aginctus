@@ -191,3 +191,17 @@ stay journaled and blocked. Root discard is not OAuth or application-state
 revocation: independently quiesce use and verify root-local data is disposable.
 Existing delivery evidence is retained and cannot authorize a new incarnation;
 recreation and credential restaging are separate operations, not automatic.
+
+### Unchanged gateway across accepted revisions
+
+The administrator-only carry-forward role requires an exact new placement grant,
+separate gateway-carry-forward execution grant, and private exports of the
+immediate parent revision envelope and canonical candidate. The authenticated
+current parent ID and candidate digest validate these exports. The entire gateway
+spec must be identical. Revalidate marked image provenance, reviewed metadata,
+physical attachments and both guest incarnations. The independently administered
+current credential source must match actual file contents. Write immutable
+successor image/metadata records and publish the revision-specific delivery
+receipt last; no guest or Incus resource is mutated. Historical evidence stays
+intact. This is not a migration or rotation; image, topology, credential version
+or running-intent changes require separate operations. No registry fallback.

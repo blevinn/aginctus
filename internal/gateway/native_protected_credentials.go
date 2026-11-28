@@ -130,8 +130,11 @@ func PublishLocalProtectedGatewayCredentials(ctx context.Context, grantPath, ope
 
 func (e *protectedExecution) deliveryReceipt() (GatewayCredentialDeliveryReceipt, error) {
 	var receipt GatewayCredentialDeliveryReceipt
-	path := filepath.Join(e.provenance.directory, "delivery.json")
+	path := filepath.Join(e.provenance.directory, e.revision.ID+"-delivery.json")
 	raw, err := filestate.ReadPrivateFile(path, 8192)
+	if errors.Is(err, os.ErrNotExist) {
+		raw, err = filestate.ReadPrivateFile(filepath.Join(e.provenance.directory, "delivery.json"), 8192)
+	}
 	if err != nil {
 		return receipt, err
 	}
