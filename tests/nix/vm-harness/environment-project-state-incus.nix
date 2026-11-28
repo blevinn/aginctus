@@ -608,6 +608,36 @@ pkgs.testers.runNixOSTest {
         again = json.loads(machine.succeed(state_command(0, "promoter", "reconcile " + select)))
         assert not again["result"]["native"]["effects"]
         assert machine.succeed(f"incus storage volume show default {state_volume} --project ${project}") == volume_before
+        instance_at = machine.succeed("incus list fixture-herdr --project ${project} --format json | jq -er '.[0].created_at'").strip()
+        volume_at = machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{state_volume}?project=${project}' | jq -er '.created_at'").strip()
+        machine.succeed("incus exec fixture-herdr --project ${project} -- sh -c 'printf retained-marker >/var/lib/aginctus/state/system/wave2-marker'")
+        pins = f" --instance-created-at {shlex.quote(instance_at)} --herdr-state-created-at {shlex.quote(volume_at)}"
+        stop = "reconcile " + select + " --operation stop" + pins
+        remove = "reconcile " + select + " --operation remove --discard-herdr-root" + pins
+        machine.fail(state_command(0, "promoter", stop))
+        machine.fail(state_command(0, "promoter", remove))
+        stop_grant = {**ops[0], "operation": "herdr-stop"}
+        remove_grant = {**ops[0], "operation": "herdr-remove"}
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [stop_grant]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(instance_at), "2000-01-01T00:00:00Z")))
+        machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(volume_at), "2000-01-01T00:00:00Z")))
+        machine.fail(state_command(0, "promoter", remove))
+        stopped_herdr = json.loads(machine.succeed(state_command(0, "promoter", stop), timeout=90))
+        assert [effect["effect"]["action"] for effect in stopped_herdr["result"]["native"]["effects"]] == ["stop"]
+        assert not json.loads(machine.succeed(state_command(0, "promoter", stop)))["result"]["native"]["effects"]
+        machine.fail(state_command(0, "promoter", remove))
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [remove_grant]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        machine.fail(state_command(0, "promoter", remove.replace(" --discard-herdr-root", "")))
+        removed_herdr = json.loads(machine.succeed(state_command(0, "promoter", remove), timeout=90))
+        assert [effect["effect"]["action"] for effect in removed_herdr["result"]["native"]["effects"]] == ["delete"]
+        machine.fail("incus info fixture-herdr --project ${project}")
+        assert machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{state_volume}?project=${project}' | jq -er '.created_at'").strip() == volume_at
+        reinstated = json.loads(machine.succeed(state_command(0, "promoter", "reconcile " + select), timeout=90))
+        assert [effect["effect"]["action"] for effect in reinstated["result"]["native"]["effects"]] == ["create", "start"]
+        assert machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{state_volume}?project=${project}' | jq -er '.created_at'").strip() == volume_at
+        assert machine.succeed("incus exec fixture-herdr --project ${project} -- cat /var/lib/aginctus/state/system/wave2-marker").strip() == "retained-marker"
 
     def digests():
         paths = ["${mount}/authority.json"]
