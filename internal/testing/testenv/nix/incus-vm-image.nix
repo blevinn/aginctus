@@ -81,7 +81,12 @@ let
         properties:
           os: NixOS
           description: Aginctus isolated disposable test VM${
-            if nativeInstance then " (native-instance)" else if joinedLifecycle then " (native-joined-lifecycle)" else ""
+            if nativeInstance then
+              " (native-instance)"
+            else if joinedLifecycle then
+              " (native-joined-lifecycle)"
+            else
+              ""
           }
           type: virtual-machine
         YAML
