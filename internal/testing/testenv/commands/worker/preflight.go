@@ -11,16 +11,16 @@ import (
 func NewPreflight(handlers Handlers) *cobra.Command {
 	var inspectPool bool
 	cmd := &cobra.Command{
-		Use: "preflight",
+		Use:   "preflight",
 		Short: "Inspect installed dedicated worker image and pool policy",
-		Args: cobra.NoArgs,
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			report, err := handlers.Preflight(cmd.Context(), testenv.TrustedIncusPreflightOptions{
-				SocketPath: handlers.Getenv("AGINCTUS_TESTENV_WORKER_SOCKET"),
-				PolicyKeyPath: handlers.Getenv("AGINCTUS_TESTENV_POLICY_KEY_FILE"),
-				ImageFingerprint: handlers.Getenv("AGINCTUS_TESTENV_IMAGE_FINGERPRINT"),
+				SocketPath:            handlers.Getenv("AGINCTUS_TESTENV_WORKER_SOCKET"),
+				PolicyKeyPath:         handlers.Getenv("AGINCTUS_TESTENV_POLICY_KEY_FILE"),
+				ImageFingerprint:      handlers.Getenv("AGINCTUS_TESTENV_IMAGE_FINGERPRINT"),
 				PoolConfigFingerprint: handlers.Getenv("AGINCTUS_TESTENV_POOL_CONFIG_FINGERPRINT"),
-				InspectPool: inspectPool,
+				InspectPool:           inspectPool,
 			})
 			if err != nil {
 				report.Status = "fail"

@@ -34,7 +34,7 @@ func TestAggregateRegistrationRejectsSyntaxBeforeCapabilities(t *testing.T) {
 				loads++
 				return &config.Config{}, nil
 			}, &status, Handlers{
-				Apply: func(context.Context, bool, string, io.Writer, io.Writer, *config.Config) int { return record() },
+				Apply:  func(context.Context, bool, string, io.Writer, io.Writer, *config.Config) int { return record() },
 				Remove: func(context.Context, io.Writer, io.Writer, *config.Config) int { return record() },
 				Status: func(context.Context, io.Writer, io.Writer, *config.Config) int { return record() },
 			})

@@ -37,14 +37,16 @@ let
         name = "development";
         serverId = "verified-incus-server";
         project = "dev_team";
-        workloads = [ {
-          id = "dev";
-          instanceName = "dev-instance";
-          instanceType = "container";
-          imageFingerprint = lib.concatStrings (lib.replicate 64 "a");
-          profiles = [ "base" ];
-          ensureRunning = false;
-        } ];
+        workloads = [
+          {
+            id = "dev";
+            instanceName = "dev-instance";
+            instanceType = "container";
+            imageFingerprint = lib.concatStrings (lib.replicate 64 "a");
+            profiles = [ "base" ];
+            ensureRunning = false;
+          }
+        ];
       };
     };
   };
@@ -391,7 +393,8 @@ assert !(builtins.hasAttr "aginctus-image-opencode-workload" hostOnly.systemd.se
 assert !(builtins.hasAttr "aginctus-reconcile" hostOnly.systemd.services);
 assert builtins.hasAttr "aginctus/config.json" hostOnly.environment.etc;
 assert !(builtins.hasAttr "aginctus/environment-candidate.json" base.environment.etc);
-assert builtins.hasAttr "aginctus/environment-candidate.json" withEnvironmentCandidate.environment.etc;
+assert builtins.hasAttr "aginctus/environment-candidate.json"
+  withEnvironmentCandidate.environment.etc;
 assert lib.hasInfix "aginctus-nixos-environment-candidate.json" (
   toString withEnvironmentCandidate.environment.etc."aginctus/environment-candidate.json".source
 );

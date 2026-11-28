@@ -127,7 +127,7 @@ func RenderStateAudit(location, root, gatewayID string, uid uint32, stdout, stde
 	}
 	result := InspectGatewayState(root, gatewayID, uid)
 	fmt.Fprintf(stdout, "Gateway %q: credential storage location %s (read-only)\n", gatewayID, location)
-	fmt.Fprintf(stdout, "%s gateway credential metadata: %s\n", map[string]string{"system":"System", "user":"User"}[location], result)
+	fmt.Fprintf(stdout, "%s gateway credential metadata: %s\n", map[string]string{"system": "System", "user": "User"}[location], result)
 	if result == GatewayStateUnsafe || result == GatewayStateUnverified || result == GatewayStateIncomplete {
 		fmt.Fprintln(stderr, "gateway credential metadata unsafe or unverified; no secret contents read")
 		return 1

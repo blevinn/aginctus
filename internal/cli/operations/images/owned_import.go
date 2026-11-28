@@ -45,10 +45,10 @@ func ParseScopedOwnedImageImportArgs(args []string) (project, owner, alias, dir 
 
 // Domain-owned compatibility adapters for CLI callers.
 func InspectOwnedScopedImageInventory(ctx context.Context, scope incusscope.ProjectScope, inspect func(context.Context, incusscope.ProjectScope) ([]byte, error), maxBytes int) ([]ObservedClaimedImage, error) {
- return incusimages.InspectOwnedScopedInventory(ctx, scope, inspect, maxBytes)
+	return incusimages.InspectOwnedScopedInventory(ctx, scope, inspect, maxBytes)
 }
 func AvailableForOwnedImport(images []ObservedClaimedImage, alias, fingerprint string) bool {
- return incusimages.AvailableForOwnedImport(images, alias, fingerprint)
+	return incusimages.AvailableForOwnedImport(images, alias, fingerprint)
 }
 
 // ownedCreateDiagnostic is CLI presentation, never a domain authority check.

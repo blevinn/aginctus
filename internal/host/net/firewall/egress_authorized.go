@@ -10,8 +10,8 @@ import (
 // Configuration/route claims never substitute for effective root authority.
 type AuthorizedEgressActions struct {
 	EffectiveUID func() int
-	Lock func(string) (func(), error)
-	Bridge func() (string, error)
+	Lock         func(string) (func(), error)
+	Bridge       func() (string, error)
 }
 
 // ReconcileAuthorizedEgress owns the privileged host sequence. Retain the
@@ -25,11 +25,17 @@ func ReconcileAuthorizedEgress(ctx context.Context, revoke bool, actions Authori
 		return fmt.Errorf("egress firewall: required host capabilities unavailable")
 	}
 	unlock, err := actions.Lock("/run/aginctus-firewall")
-	if err != nil { return fmt.Errorf("egress firewall: exclusive host lock unavailable") }
-	if unlock == nil { return fmt.Errorf("egress firewall: lock release unavailable") }
+	if err != nil {
+		return fmt.Errorf("egress firewall: exclusive host lock unavailable")
+	}
+	if unlock == nil {
+		return fmt.Errorf("egress firewall: lock release unavailable")
+	}
 	defer unlock()
 	bridge, err := actions.Bridge()
-	if err != nil || bridge == "" { return fmt.Errorf("configured egress bridge required") }
+	if err != nil || bridge == "" {
+		return fmt.Errorf("configured egress bridge required")
+	}
 	grant := discover
 	if revoke {
 		grant = func(context.Context) (EgressGrant, error) { return EgressGrant{}, nil }

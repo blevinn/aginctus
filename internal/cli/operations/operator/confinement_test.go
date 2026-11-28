@@ -11,7 +11,7 @@ func TestClassifyProjectConfinementDoesNotAuthorizeFromPolicyFlags(t *testing.T)
 	confined := `{"name":"sandbox","config":{"restricted":"true","features.images":"true","features.profiles":"true","features.storage.volumes":"true","features.networks":"true"}}`
 	for _, tc := range []struct {
 		name string
-		raw string
+		raw  string
 		want ProjectConfinementEvidence
 	}{
 		{"candidate not authorization", confined, ProjectConfinementCandidate},

@@ -13,9 +13,9 @@ import (
 )
 
 type PreflightActions struct {
-	Read func(context.Context, string) (json.RawMessage, ReadStatus)
-	Identity func(context.Context, json.RawMessage, string) (string, bool)
-	Inspect func(context.Context, ...string) ([]byte, error)
+	Read        func(context.Context, string) (json.RawMessage, ReadStatus)
+	Identity    func(context.Context, json.RawMessage, string) (string, bool)
+	Inspect     func(context.Context, ...string) ([]byte, error)
 	Confinement func(context.Context, string) ProjectConfinementEvidence
 	ReadFailure func(error) ReadStatus
 }

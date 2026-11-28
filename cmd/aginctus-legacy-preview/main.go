@@ -25,7 +25,9 @@ func readMappings(path string) ([]environment.LegacyWorkloadMapping, error) {
 		return nil, errors.New("absolute mapping file required")
 	}
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil { return nil, errors.New("cannot open selected mapping file") }
+	if err != nil {
+		return nil, errors.New("cannot open selected mapping file")
+	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() || st.Size() <= 0 || st.Size() > maxMappingFileBytes {
@@ -100,16 +102,24 @@ func run(args []string, stdout io.Writer) error {
 		return errors.New("absolute legacy source file required")
 	}
 	legacy, err := acceptedstate.ReadCandidateFile(legacyPath, deployment, project)
-	if err != nil { return errors.New("invalid or mismatched legacy source") }
+	if err != nil {
+		return errors.New("invalid or mismatched legacy source")
+	}
 	mappings, err := readMappings(mappingPath)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	target := environment.Descriptor{
 		ID: id, Name: name,
 		Binding: environment.Binding{ServerID: server, Project: project},
 	}
 	result, err := environment.PreviewLegacyCandidate(legacy, digest, target, mappings)
-	if err != nil { return errors.New("legacy migration preview refused") }
-	if stdout == nil { return errors.New("preview output required") }
+	if err != nil {
+		return errors.New("legacy migration preview refused")
+	}
+	if stdout == nil {
+		return errors.New("preview output required")
+	}
 	return json.NewEncoder(stdout).Encode(result)
 }
 

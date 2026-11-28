@@ -18,21 +18,21 @@ type Options struct {
 // The mutation capabilities are supplied by root composition, never global.
 // transitionHerdrClientCommand executes a validated lifecycle action.
 func Transition(ctx context.Context, action string, stdout, stderr io.Writer, effective *config.Config, transition func(context.Context, herdrclient.Spec, string) error) int {
-		spec, err := herdrclient.FromConfig(effective)
-		if err != nil {
-			fmt.Fprintf(stderr, "Herdr client configuration: %v\n", err)
-			return 1
-		}
-		if err := transition(ctx, spec, action); err != nil {
-			fmt.Fprintf(stderr, "Herdr client %s: %v\n", action, err)
-			return 1
-		}
-		verb := "started"
-		if action == "stop" {
-			verb = "stopped"
-		}
-		fmt.Fprintf(stdout, "Herdr client %q: %s\n", spec.Name, verb)
-		return 0
+	spec, err := herdrclient.FromConfig(effective)
+	if err != nil {
+		fmt.Fprintf(stderr, "Herdr client configuration: %v\n", err)
+		return 1
+	}
+	if err := transition(ctx, spec, action); err != nil {
+		fmt.Fprintf(stderr, "Herdr client %s: %v\n", action, err)
+		return 1
+	}
+	verb := "started"
+	if action == "stop" {
+		verb = "stopped"
+	}
+	fmt.Fprintf(stdout, "Herdr client %q: %s\n", spec.Name, verb)
+	return 0
 }
 
 // executeHerdrClientOperation is called only from parsed Cobra leaves.

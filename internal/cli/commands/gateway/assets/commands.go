@@ -12,11 +12,11 @@ import (
 type gatewayAction func(*cobra.Command, []string, gatewaycontrol.AssetOperations) (any, error)
 
 type gatewayAssetBuilder struct {
-	plugins gatewaycontrol.Plugins
-	status  *int
-	options config.Options
-	load    func() (*config.Config, error)
-	openStore func(*config.Config) (*gatewaycontrol.Store, error)
+	plugins    gatewaycontrol.Plugins
+	status     *int
+	options    config.Options
+	load       func() (*config.Config, error)
+	openStore  func(*config.Config) (*gatewaycontrol.Store, error)
 	readConfig func(string, string, any) error
 }
 
@@ -66,7 +66,9 @@ func (b gatewayAssetBuilder) addPlugins(gateway *cobra.Command) {
 	add, plugins := b.add, b.plugins
 	pluginGroup := &cobra.Command{Use: "plugin", Short: "Inspect compiled gateway plugin behavior and defaults"}
 	gateway.AddCommand(pluginGroup)
-	add(pluginGroup, "list", cobra.NoArgs, func(*cobra.Command, []string, gatewaycontrol.AssetOperations) (any, error) { return plugins.List(), nil })
+	add(pluginGroup, "list", cobra.NoArgs, func(*cobra.Command, []string, gatewaycontrol.AssetOperations) (any, error) {
+		return plugins.List(), nil
+	})
 	var pluginName string
 	showPlugin := add(pluginGroup, "show [PLUGIN]", selectorArgs(&pluginName), func(_ *cobra.Command, args []string, _ gatewaycontrol.AssetOperations) (any, error) {
 		name, _ := selected(pluginName, args)
@@ -77,7 +79,9 @@ func (b gatewayAssetBuilder) addPlugins(gateway *cobra.Command) {
 
 func (b gatewayAssetBuilder) addProviders(providers *cobra.Command) {
 	add, plugins := b.add, b.plugins
-	add(providers, "list", cobra.NoArgs, func(_ *cobra.Command, _ []string, s gatewaycontrol.AssetOperations) (any, error) { return s.Providers() })
+	add(providers, "list", cobra.NoArgs, func(_ *cobra.Command, _ []string, s gatewaycontrol.AssetOperations) (any, error) {
+		return s.Providers()
+	})
 	var providerShow string
 	showProvider := add(providers, "show [PROVIDER]", selectorArgs(&providerShow), func(_ *cobra.Command, args []string, s gatewaycontrol.AssetOperations) (any, error) {
 		name, _ := selected(providerShow, args)
@@ -87,9 +91,13 @@ func (b gatewayAssetBuilder) addProviders(providers *cobra.Command) {
 	var pluginApply, providerApply, providerConfig, providerFile string
 	applyProvider := add(providers, "apply [PLUGIN]", selectorArgs(&pluginApply), func(_ *cobra.Command, args []string, s gatewaycontrol.AssetOperations) (any, error) {
 		plugin, _ := selected(pluginApply, args)
-		if _, err := plugins.Find(plugin); err != nil { return nil, err }
+		if _, err := plugins.Find(plugin); err != nil {
+			return nil, err
+		}
 		var configuration gatewaycontrol.Configuration
-		if err := b.readConfig(providerConfig, providerFile, &configuration); err != nil { return nil, err }
+		if err := b.readConfig(providerConfig, providerFile, &configuration); err != nil {
+			return nil, err
+		}
 		return s.ApplyProviderInstance(plugin, providerApply, configuration)
 	})
 	applyProvider.Flags().StringVar(&pluginApply, "plugin", "", "Compiled plugin to instantiate")
@@ -104,10 +112,10 @@ func (b gatewayAssetBuilder) addProviders(providers *cobra.Command) {
 			return nil, err
 		}
 		return nil, s.LoginProvider(cmd.Context(), name, gatewaycontrol.LoginOptions{
-			Output: cmd.OutOrStdout(),
-			EnablePlan: enablePlan,
+			Output:              cmd.OutOrStdout(),
+			EnablePlan:          enablePlan,
 			ConsentConnectedApp: consentApp,
-			ConsentBackground: consentBackground,
+			ConsentBackground:   consentBackground,
 		})
 	})
 	login.Flags().StringVar(&providerLogin, "provider", "", "Provider instance to authenticate")

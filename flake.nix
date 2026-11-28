@@ -212,6 +212,11 @@
               inherit self nixpkgs system;
               nativeInstance = true;
             }).image;
+          testenv-native-joined-lifecycle-vm-image =
+            (import ./internal/testing/testenv/nix/incus-vm-image.nix {
+              inherit self nixpkgs system;
+              joinedLifecycle = true;
+            }).image;
           testenv-incus-vm-image =
             (import ./internal/testing/testenv/nix/incus-vm-image.nix {
               inherit self nixpkgs system;

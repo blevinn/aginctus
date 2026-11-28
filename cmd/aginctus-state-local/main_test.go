@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/blevinn/aginctus/internal/orchestration/state"
 	"github.com/blevinn/aginctus/internal/filestate"
+	"github.com/blevinn/aginctus/internal/orchestration/state"
 )
 
 func candidateFile(t *testing.T, root string) string {

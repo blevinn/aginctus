@@ -33,7 +33,7 @@ func TestIncusProjectEnrollmentSourceRejectsBrokenManifest(t *testing.T) {
 	binding := Binding{ServerID: "sha256:" + verifier.PinnedServerCertificateSHA256, Project: "team"}
 	good := `{"apiVersion":"aginctus.io/environment-enrollment/v1alpha1","items":[{"id":"11111111-1111-4111-8111-111111111111","name":"dev","binding":{"serverId":"` + binding.ServerID + `","project":"team"}}]}`
 	src := IncusProjectEnrollmentSource{Observer: observer}
-	for _, tc := range []struct{name, data string}{
+	for _, tc := range []struct{ name, data string }{
 		{"missing", ""},
 		{"missing items", `{"apiVersion":"aginctus.io/environment-enrollment/v1alpha1"}`},
 		{"unsupported version", strings.Replace(good, "v1alpha1", "v2", 1)},
@@ -41,7 +41,7 @@ func TestIncusProjectEnrollmentSourceRejectsBrokenManifest(t *testing.T) {
 		{"foreign server", strings.Replace(good, binding.ServerID, "untrusted-server", 1)},
 		{"duplicate root key", strings.Replace(good, `"apiVersion":`, `"apiVersion":"duplicate","apiVersion":`, 1)},
 		{"unknown property", strings.Replace(good, `"items":`, `"unexpected":true,"items":`, 1)},
-		{"duplicate descriptor", strings.Replace(good, `]}`, `,{"id":"11111111-1111-4111-8111-111111111111","name":"dev","binding":{"serverId":"` + binding.ServerID + `","project":"team"}}]}`, 1)},
+		{"duplicate descriptor", strings.Replace(good, `]}`, `,{"id":"11111111-1111-4111-8111-111111111111","name":"dev","binding":{"serverId":"`+binding.ServerID+`","project":"team"}}]}`, 1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			observer.selected.Config = map[string]string{incusEnvironmentEnrollmentKey: tc.data}
@@ -86,14 +86,12 @@ func TestIncusProjectEnrollmentSourceRejectsChangedETag(t *testing.T) {
 		t.Fatalf("changed enrollment passed: %+v err=%v reads=%d", out, err, changing.projectCalls)
 	}
 	var noContext context.Context
-	if out, err := (IncusProjectEnrollmentSource{Observer: changing}).Enrolled(noContext, binding);
-		err == nil || out != nil {
+	if out, err := (IncusProjectEnrollmentSource{Observer: changing}).Enrolled(noContext, binding); err == nil || out != nil {
 		t.Fatalf("nil context accepted: %+v err=%v", out, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if out, err := (IncusProjectEnrollmentSource{Observer: changing}).Enrolled(ctx, binding);
-		!errors.Is(err, context.Canceled) || out != nil {
+	if out, err := (IncusProjectEnrollmentSource{Observer: changing}).Enrolled(ctx, binding); !errors.Is(err, context.Canceled) || out != nil {
 		t.Fatalf("cancellation ignored: %+v err=%v", out, err)
 	}
 }

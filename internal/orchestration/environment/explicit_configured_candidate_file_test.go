@@ -10,9 +10,13 @@ import (
 func TestExplicitConfiguredCandidateFileUsesExactEnrolledEnvironment(t *testing.T) {
 	c := candidateFixture()
 	body, err := c.Canonical()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(t.TempDir(), "candidate.json")
-	if err := os.WriteFile(path, body, 0o600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	src := ExplicitConfiguredCandidateFile{AbsolutePath: path}
 	got, err := src.ReadConfigured(context.Background(), c.Environment)
 	if err != nil || !got.Environment.SameEnvironment(c.Environment) ||

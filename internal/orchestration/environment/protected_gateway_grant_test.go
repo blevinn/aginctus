@@ -8,7 +8,7 @@ import (
 
 func TestProtectedGatewayGrantStrictSelection(t *testing.T) {
 	g := ProtectedGatewayGrant{APIVersion: "aginctus.dev/protected-gateway-grant/v1alpha1",
-		ServerID: "sha256:"+strings.Repeat("a", 64), Project: "workloads",
+		ServerID: "sha256:" + strings.Repeat("a", 64), Project: "workloads",
 		EnvironmentID: "11111111-1111-4111-8111-111111111111", RevisionID: strings.Repeat("b", 64), ProtectedProject: "gateway-private"}
 	raw, err := json.Marshal(g)
 	if err != nil {

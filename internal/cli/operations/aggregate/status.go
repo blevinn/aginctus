@@ -12,7 +12,7 @@ import (
 // StatusCheck is an explicitly injected, read-only per-resource status hook.
 type StatusCheck struct {
 	Name string
-	Run func(context.Context, []string, io.Writer, io.Writer, *config.Config) int
+	Run  func(context.Context, []string, io.Writer, io.Writer, *config.Config) int
 }
 
 // Status buffers all output and fails atomically instead of printing a partial

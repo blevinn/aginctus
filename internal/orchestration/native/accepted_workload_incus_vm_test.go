@@ -39,7 +39,7 @@ func TestObservePinnedAcceptedWorkloadsVM(t *testing.T) {
 		URL: "https://127.0.0.1:8443", Project: project,
 		ServerCertificatePEM: read("/run/aginctus-observation-server.crt"), TrustedServerSHA256: serverPin,
 		ClientCertificatePEM: read("/home/operator/.config/incus/client.crt"),
-		ClientPrivateKeyPEM:   read("/home/operator/.config/incus/client.key"),
+		ClientPrivateKeyPEM:  read("/home/operator/.config/incus/client.key"),
 	})
 	if err != nil {
 		t.Fatal(err)

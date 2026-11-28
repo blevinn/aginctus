@@ -9,7 +9,7 @@ import (
 type NativeGatewayCreateAction string
 
 const (
-	NativeGatewayCreateStopped NativeGatewayCreateAction = "create-stopped"
+	NativeGatewayCreateStopped  NativeGatewayCreateAction = "create-stopped"
 	NativeGatewayRetainExisting NativeGatewayCreateAction = "retain-existing"
 )
 

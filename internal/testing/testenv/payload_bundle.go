@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	maxPayloadHeaderBytes  = 64 * 1024
-	maxPayloadSegments     = 32
+	maxPayloadHeaderBytes = 64 * 1024
+	maxPayloadSegments    = 32
 	MaxPayloadBundleBytes = 1024 * 1024 * 1024
 )
 
@@ -38,7 +38,7 @@ type PayloadBundleReceipt struct {
 	Bytes           int64  `json:"bytes"`
 	Status          string `json:"status"`
 	SourceAuthority string `json:"source_authority"`
-	ManifestSHA256 string `json:"manifest_sha256,omitempty"`
+	ManifestSHA256  string `json:"manifest_sha256,omitempty"`
 	ManifestBinding string `json:"manifest_binding,omitempty"`
 }
 

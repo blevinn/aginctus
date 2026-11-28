@@ -20,20 +20,22 @@ import (
 )
 
 type fixtureRestrictedIncusObserver struct {
-	conn *incusclient.ConnectionInfo
-	server *api.Server
-	selected *api.Project
-	foreign *api.Project
-	foreignErr error
-	second *incusclient.ConnectionInfo
-	infoCalls int
+	conn          *incusclient.ConnectionInfo
+	server        *api.Server
+	selected      *api.Project
+	foreign       *api.Project
+	foreignErr    error
+	second        *incusclient.ConnectionInfo
+	infoCalls     int
 	selectedCalls int
-	foreignCalls int
+	foreignCalls  int
 }
 
 func (f *fixtureRestrictedIncusObserver) GetConnectionInfo() (*incusclient.ConnectionInfo, error) {
 	f.infoCalls++
-	if f.infoCalls > 1 && f.second != nil { return f.second, nil }
+	if f.infoCalls > 1 && f.second != nil {
+		return f.second, nil
+	}
 	return f.conn, nil
 }
 func (f *fixtureRestrictedIncusObserver) GetServer() (*api.Server, string, error) {
@@ -51,23 +53,27 @@ func (f *fixtureRestrictedIncusObserver) GetProject(project string) (*api.Projec
 func restrictedIncusVerifierFixture(t *testing.T) (RestrictedIncusProjectVerifier, *fixtureRestrictedIncusObserver) {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	template := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
-		NotBefore: time.Now().Add(-time.Hour),
-		NotAfter: time.Now().Add(time.Hour),
-		DNSNames: []string{"incus.test"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		DNSNames:     []string{"incus.test"},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	certificate := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 	hash := sha256.Sum256(der)
 	observer := &fixtureRestrictedIncusObserver{
 		conn: &incusclient.ConnectionInfo{
 			Protocol: "incus", Project: "team", URL: "https://incus.test:8443", Certificate: certificate,
 		},
-		server: &api.Server{ServerUntrusted: api.ServerUntrusted{Auth: "trusted"}},
-		selected: &api.Project{Name: "team"},
+		server:     &api.Server{ServerUntrusted: api.ServerUntrusted{Auth: "trusted"}},
+		selected:   &api.Project{Name: "team"},
 		foreignErr: api.StatusErrorf(http.StatusForbidden, "not authorized"),
 	}
 	return RestrictedIncusProjectVerifier{
@@ -87,12 +93,13 @@ func TestRestrictedIncusVerifierProvesPinnedProjectAndDefaultDenial(t *testing.T
 }
 
 func TestRestrictedIncusVerifierFailsClosedForUntrustedOrBroadConnections(t *testing.T) {
-	for _, tc := range []struct{
-		name string
+	for _, tc := range []struct {
+		name   string
 		change func(*RestrictedIncusProjectVerifier, *fixtureRestrictedIncusObserver)
 	}{
 		{"administrator can read default", func(_ *RestrictedIncusProjectVerifier, f *fixtureRestrictedIncusObserver) {
-			f.foreign = &api.Project{Name: "default"}; f.foreignErr = nil
+			f.foreign = &api.Project{Name: "default"}
+			f.foreignErr = nil
 		}},
 		{"foreign request transport failure", func(_ *RestrictedIncusProjectVerifier, f *fixtureRestrictedIncusObserver) {
 			f.foreignErr = errors.New("private transport failure")

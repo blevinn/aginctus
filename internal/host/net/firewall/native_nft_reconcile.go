@@ -18,8 +18,8 @@ func (e NixosNftRefusal) Error() string { return string(e) }
 // not trust an arbitrary bridge name, root-owned state claim or CLI flag.
 type NixosNftReconcileActions struct {
 	EffectiveUID func() int
-	Command func(context.Context, string, string, ...string) (string, error)
-	Discover func(context.Context) (Policy, error)
+	Command      func(context.Context, string, string, ...string) (string, error)
+	Discover     func(context.Context) (Policy, error)
 }
 
 // ReconcileOwnedNixosNft changes only the predeclared Aginctus child chain

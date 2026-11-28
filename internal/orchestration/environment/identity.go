@@ -13,7 +13,7 @@ import (
 
 var (
 	namePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
-	idPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	idPattern   = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 )
 
 // Binding names the server and project against which an environment was
@@ -21,14 +21,14 @@ var (
 // client alias, URL, user input alone, or the selected default remote.
 type Binding struct {
 	ServerID string `json:"serverId"`
-	Project string `json:"project"`
+	Project  string `json:"project"`
 }
 
 // Descriptor identifies one independent environment lifecycle within a project.
 // Name is display-only and may change without changing resource ownership.
 type Descriptor struct {
-	ID string `json:"id"`
-	Name string `json:"name"`
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
 	Binding Binding `json:"binding"`
 }
 

@@ -16,12 +16,12 @@ func (e OwnedCreateFailure) Error() string { return string(e) }
 // OwnedCreateActions contains exact-project creation capabilities. Self-declared
 // owner claims and a cooperative writer lease never constitute authorization.
 type OwnedCreateActions struct {
-	Lease func(incusscope.ProjectScope) (func(), error)
-	Verify func(context.Context, incusscope.ProjectScope) error
-	Inventory func(context.Context, incusscope.ProjectScope) ([]ObservedClaimedImage, error)
-	Artifact func(string, string, string) (string, error)
+	Lease       func(incusscope.ProjectScope) (func(), error)
+	Verify      func(context.Context, incusscope.ProjectScope) error
+	Inventory   func(context.Context, incusscope.ProjectScope) ([]ObservedClaimedImage, error)
+	Artifact    func(string, string, string) (string, error)
 	Fingerprint func(string, string) (string, error)
-	Import func(context.Context, incusscope.ProjectScope, string, string, string, string) error
+	Import      func(context.Context, incusscope.ProjectScope, string, string, string, string) error
 }
 
 // CreateClaimedImage never adopts an image or overwrites an alias. It holds

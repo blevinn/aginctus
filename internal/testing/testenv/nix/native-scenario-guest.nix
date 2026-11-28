@@ -1,19 +1,32 @@
-# Opt-in direct-guest native-instance scenario image module.
+# Opt-in direct-guest scenario image module.
 # The fixture is never started automatically. Its commands are identical
 # to the existing batch VM assertions, not caller-supplied shell strings.
 {
   self,
   nixpkgs,
   system,
+  joinedLifecycle ? false,
 }:
 let
-  fixture = import ../../../../tests/nix/vm-harness/native-instance-fixture.nix {
-    inherit self nixpkgs system;
-  };
+  scenario = if joinedLifecycle then "native-joined-lifecycle" else "native-instance";
+  fixture =
+    if joinedLifecycle then
+      import ../../../../tests/nix/vm-harness/native-accepted-incus-observation-fixture.nix {
+        inherit
+          self
+          nixpkgs
+          system
+          joinedLifecycle
+          ;
+      }
+    else
+      import ../../../../tests/nix/vm-harness/native-instance-fixture.nix {
+        inherit self nixpkgs system;
+      };
 in
 { pkgs, ... }:
 let
-  script = pkgs.writeText "testenv-native-instance-fixture.py" (
+  script = pkgs.writeText "testenv-${scenario}-fixture.py" (
     builtins.readFile ./direct-guest.py
     + "\ntry:\n    "
     + builtins.replaceStrings [ "\n" ] [ "\n    " ] fixture.script
@@ -27,8 +40,8 @@ in
     pkgs.jq
     pkgs.util-linux
   ];
-  systemd.services.aginctus-testenv-native-instance = {
-    description = "Fixed native-instance disposable guest scenario";
+  systemd.services."aginctus-testenv-${scenario}" = {
+    description = "Fixed ${scenario} disposable guest scenario";
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;

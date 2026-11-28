@@ -12,7 +12,7 @@ import (
 func newPayload() *cobra.Command {
 	root := &cobra.Command{Use: "payload", Short: "Inspect staged payload integrity", RunE: groupRun}
 	root.AddCommand(&cobra.Command{
-		Use: "verify SHA256 BYTES",
+		Use:  "verify SHA256 BYTES",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			n, err := strconv.ParseInt(args[1], 10, 64)
@@ -27,7 +27,7 @@ func newPayload() *cobra.Command {
 		},
 	})
 	root.AddCommand(&cobra.Command{
-		Use: "verify-bundle",
+		Use:  "verify-bundle",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			receipt, err := testenv.VerifyPayloadBundle(cmd.InOrStdin())

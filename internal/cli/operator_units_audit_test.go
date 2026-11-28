@@ -24,11 +24,11 @@ func TestOperatorUnitsInventoryDoesNotInferControllerOwnership(t *testing.T) {
 	active := fakeOperatorUnitProperties("loaded", "active", "enabled")
 	installed := fakeOperatorUnitProperties("loaded", "inactive", "disabled")
 	for _, tc := range []struct {
-		name string
+		name         string
 		system, user []byte
-		denyUser bool
-		wantCode int
-		want string
+		denyUser     bool
+		wantCode     int
+		want         string
 	}{
 		{"both absent", missing, missing, false, 0, "system=absent user=absent"},
 		{"system active", active, missing, false, 0, "system=active user=absent"},
@@ -41,10 +41,19 @@ func TestOperatorUnitsInventoryDoesNotInferControllerOwnership(t *testing.T) {
 			var calls int
 			stubOperatorUnitProbe(t, func(manager, unit string) ([]byte, error) {
 				calls++
-				if !strings.HasSuffix(unit, ".service") { t.Errorf("unexpected unit %s", unit) }
-				if manager == "system" { return tc.system, nil }
-				if manager != "user" { t.Errorf("unexpected manager %s", manager); return nil, nil }
-				if tc.denyUser { return nil, errors.New("private-unit-env-value-must-never-be-printed") }
+				if !strings.HasSuffix(unit, ".service") {
+					t.Errorf("unexpected unit %s", unit)
+				}
+				if manager == "system" {
+					return tc.system, nil
+				}
+				if manager != "user" {
+					t.Errorf("unexpected manager %s", manager)
+					return nil, nil
+				}
+				if tc.denyUser {
+					return nil, errors.New("private-unit-env-value-must-never-be-printed")
+				}
 				return tc.user, nil
 			})
 			var stdout, stderr bytes.Buffer
@@ -52,8 +61,12 @@ func TestOperatorUnitsInventoryDoesNotInferControllerOwnership(t *testing.T) {
 			if code != tc.wantCode || !strings.Contains(stdout.String(), tc.want) {
 				t.Fatalf("code=%d want=%d out=%q err=%q", code, tc.wantCode, stdout.String(), stderr.String())
 			}
-			if calls != 2*len(operatorLifecycleUnits) { t.Fatalf("calls=%d", calls) }
-			if strings.Contains(stdout.String()+stderr.String(), "private-unit-env-value") { t.Fatal("unit error leaked") }
+			if calls != 2*len(operatorLifecycleUnits) {
+				t.Fatalf("calls=%d", calls)
+			}
+			if strings.Contains(stdout.String()+stderr.String(), "private-unit-env-value") {
+				t.Fatal("unit error leaked")
+			}
 			if strings.Contains(stdout.String(), "Selected lifecycle authority") || strings.Contains(stdout.String(), "No competing known lifecycle units") {
 				t.Fatal("inventory made unsupported controller authority claim")
 			}

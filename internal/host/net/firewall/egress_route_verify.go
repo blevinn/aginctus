@@ -10,7 +10,7 @@ import (
 // identifies the two forbidden guest bridges; host routing and effective
 // firewalld zone policy are verified here without granting write authority.
 type EgressRouteActions struct {
-	Command func(context.Context, string, string, ...string) (string, error)
+	Command       func(context.Context, string, string, ...string) (string, error)
 	EffectiveZone func(context.Context, string) (string, error)
 }
 
@@ -22,11 +22,17 @@ func VerifiedEgressRoute(ctx context.Context, actions EgressRouteActions, uplink
 		return "", nil, fmt.Errorf("missing verified egress routing capability or boundary")
 	}
 	rules, err := actions.Command(ctx, "", "ip", "-j", "-4", "rule", "show")
-	if err != nil { return "", nil, err }
+	if err != nil {
+		return "", nil, err
+	}
 	routes, err := actions.Command(ctx, "", "ip", "-j", "-4", "route", "show", "table", "all")
-	if err != nil { return "", nil, err }
+	if err != nil {
+		return "", nil, err
+	}
 	iface, blocked, err := EgressRouting(rules, routes, allowTailscaleRouting)
-	if err != nil { return "", nil, err }
+	if err != nil {
+		return "", nil, err
+	}
 	if iface == egressBridge || iface == managementBridge {
 		return "", nil, fmt.Errorf("unsafe default route")
 	}

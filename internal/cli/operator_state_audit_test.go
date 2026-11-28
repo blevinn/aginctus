@@ -122,7 +122,9 @@ func TestOperatorGatewayCredentialAuditRejectsUnsafeLocation(t *testing.T) {
 	uid := uint32(os.Geteuid())
 	root := filepath.Join(t.TempDir(), "state")
 	secret := makeGatewayState(t, root, "local")
-	if err := os.Chmod(secret, 0o644); err != nil { t.Fatal(err) }
+	if err := os.Chmod(secret, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var out, errs bytes.Buffer
 	code := renderOperatorStateAudit("user", root, "local", uid, &out, &errs)
 	if code != 1 || !strings.Contains(errs.String(), "unsafe or unverified") {

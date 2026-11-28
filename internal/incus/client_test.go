@@ -54,7 +54,7 @@ func TestServerVersionQueryFailure(t *testing.T) {
 
 type listenerServer struct {
 	fakeServer
-	etag string
+	etag   string
 	writes int
 }
 
