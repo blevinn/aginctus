@@ -65,6 +65,10 @@ test-vm-storage-network:
 test-vm-runtime-lifecycle:
     python3 tests/vm_harness/runner.py test runtime-lifecycle
 
+# Read-only caller capabilities; never starts a VM or contacts host Incus.
+testenv-preflight:
+    @python3 tests/vm_harness/runner.py preflight
+
 # Fixed managed fixtures: reviewed source and an independently approved local
 # x86_64 KVM builder only. Request sandboxing; the operator must verify the
 # daemon's effective policy. No host Python driver or arbitrary target input.
