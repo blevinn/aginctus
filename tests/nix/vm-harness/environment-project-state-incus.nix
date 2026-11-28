@@ -500,6 +500,49 @@ pkgs.testers.runNixOSTest {
         machine.fail(preview)
         machine.succeed(f"incus config device remove {llm} unexpected {gateway_scope}")
         assert json.loads(machine.succeed(preview)) == observed
+        if startup:
+            identities = {}
+            for role, name in (("postgres", pg), ("litellm", llm)):
+                detail = json.loads(machine.succeed(f"incus query '/1.0/instances/{name}?project={gateway_project}'"))
+                identities[role] = (detail["config"]["volatile.uuid"], detail["created_at"])
+            remove = command + "remove" + args
+            def removal(role, identity=None, discard=True):
+                uuid, created = identity or identities[role]
+                return remove + " " + " ".join(map(shlex.quote, (role, uuid, created))) + (" --discard-root" if discard else "")
+            # Existing stop authority does not authorize removal.
+            machine.fail(removal("litellm"))
+            rm_llm = {**stop_grant, "operation": "gateway-remove-litellm"}
+            rm_pg = {**stop_grant, "operation": "gateway-remove-postgres"}
+            machine.succeed(f"jq --argjson grant {shlex.quote(compact(rm_llm))} '.grants += [$grant]' {private}/gateway-stop-policy.json >{private}/gateway-remove-policy.json",
+                            f"incus file push {private}/gateway-remove-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            machine.fail(removal("litellm"))  # Running root cannot be removed.
+            machine.fail(removal("postgres"))  # Distinct service grant required.
+            machine.succeed(stop + stop_args, timeout=150)
+            machine.succeed(f"jq --argjson grant {shlex.quote(compact(rm_pg))} '.grants += [$grant]' {private}/gateway-remove-policy.json >{private}/gateway-remove-both.json",
+                            f"incus file push {private}/gateway-remove-both.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            machine.fail(removal("postgres"))  # LiteLLM must be absent first, even with both grants.
+            machine.succeed(f"incus file push {private}/gateway-remove-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            machine.fail(removal("litellm", ("00000000-0000-4000-8000-000000000000", identities["litellm"][1])))
+            machine.fail(removal("litellm", (identities["litellm"][0], "2000-01-01T00:00:00Z")))
+            machine.fail(removal("litellm", discard=False))
+            machine.succeed(f"incus project set {gateway_project} restricted.snapshots=allow")
+            machine.succeed(f"incus snapshot create {llm} protected-snapshot {gateway_scope}")
+            machine.succeed(f"incus project unset {gateway_project} restricted.snapshots")
+            machine.fail(removal("litellm"))
+            machine.succeed(f"incus project set {gateway_project} restricted.snapshots=allow")
+            machine.succeed(f"incus snapshot delete {llm} protected-snapshot {gateway_scope}")
+            machine.succeed(f"incus project unset {gateway_project} restricted.snapshots")
+            removed_llm = json.loads(machine.succeed(removal("litellm"), timeout=180))
+            assert removed_llm["result"]["absent"] and removed_llm["result"]["databaseVolumeRetained"]
+            machine.fail(f"incus info {llm} {gateway_scope}")
+            machine.fail(removal("postgres"))
+            machine.succeed(f"jq --argjson grant {shlex.quote(compact(rm_pg))} '.grants += [$grant]' {private}/gateway-remove-policy.json >{private}/gateway-remove-both.json",
+                            f"incus file push {private}/gateway-remove-both.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            removed_pg = json.loads(machine.succeed(removal("postgres"), timeout=180))
+            assert removed_pg["result"]["absent"] and removed_pg["result"]["databaseVolumeRetained"]
+            machine.fail(f"incus info {pg} {gateway_scope}")
+            machine.succeed(f"incus storage volume show default {volume} {gateway_scope}")
+            machine.fail(command + "publish" + args)  # Old receipt cannot authorize recreation.
     machine.fail(state_command(0, "promoter", "promote --expect genesis"))
     save(private + "/execution.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": [
         {"peerSha256": fingerprint("promoter"), **binding, "environmentId": descriptors[0]["id"],
