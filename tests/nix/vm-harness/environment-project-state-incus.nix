@@ -608,6 +608,46 @@ pkgs.testers.runNixOSTest {
         again = json.loads(machine.succeed(state_command(0, "promoter", "reconcile " + select)))
         assert not again["result"]["native"]["effects"]
         assert machine.succeed(f"incus storage volume show default {state_volume} --project ${project}") == volume_before
+        herdr_inspect = f"operations --herdr --revision {revisions[0]['id']}"
+        machine.fail(state_command(0, "member", herdr_inspect))
+        ordinary = {"peerSha256": fingerprint("member"), **binding, "environmentId": descriptors[0]["id"],
+                    "revisionId": revisions[0]["id"], "workloadId": "herdr-client", "operation": "inspect"}
+        herdr_grant = {**ordinary, "operation": "herdr-inspect"}
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [ordinary]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        machine.fail(state_command(0, "member", herdr_inspect))
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [herdr_grant]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        herdr_list = json.loads(machine.succeed(state_command(0, "member", herdr_inspect)))["operations"]
+        assert any(item["id"] == boot["operationId"] for item in herdr_list)
+        herdr_detail = json.loads(machine.succeed(state_command(0, "member", herdr_inspect + " " + boot["operationId"])))["operations"]
+        assert herdr_detail[0]["id"] == boot["operationId"]
+        machine.fail(state_command(0, "member", herdr_inspect + " " + boot["operationId"] + " --recover"))
+        machine.fail(state_command(0, "member", f"operations --gateway --revision {revisions[0]['id']}"))
+        machine.fail(state_command(0, "member", f"operations --herdr --gateway --revision {revisions[0]['id']}"))
+
+        gw_exec = {"peerSha256": fingerprint("promoter"), **binding, "environmentId": descriptors[1]["id"],
+                   "revisionId": revisions[1]["id"], "workloadId": "gateway-credentials", "operation": "gateway-provision"}
+        gw_inspect = {**gw_exec, "peerSha256": fingerprint("member"), "operation": "gateway-inspect"}
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": [gw_exec]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        coordination = (f"curl -fsS --cacert {private}/state.crt --cert {private}/promoter.crt"
+                        f" --key {private}/promoter.key https://${serviceIP}:8444/v1/native-execution"
+                        " -H 'Content-Type: application/json'")
+        request = {"apiVersion": "aginctus.dev/project-native-execution/v1alpha1", "step": "acquire",
+                   "revision": revisions[1], "workloadId": "gateway-credentials", "operation": "gateway-provision"}
+        gw_id = json.loads(machine.succeed(coordination + " --data-binary " + shlex.quote(compact(request))))["id"]
+        machine.succeed(coordination + " --data-binary " + shlex.quote(compact({**request, "step": "begin", "id": gw_id, "action": "alias-postgres", "sequence": 1})))
+        machine.succeed(coordination + " --data-binary " + shlex.quote(compact({**request, "step": "applied", "id": gw_id, "sequence": 1})))
+        machine.succeed(coordination + " --data-binary " + shlex.quote(compact({**request, "step": "finish", "id": gw_id, "sequence": 1, "succeeded": True})))
+        gw_select = f"operations --gateway --revision {revisions[1]['id']}"
+        machine.fail(state_command(1, "member", gw_select))
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": [gw_exec, gw_inspect]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        gw_list = json.loads(machine.succeed(state_command(1, "member", gw_select)))["operations"]
+        assert any(item["id"] == gw_id for item in gw_list), f"gateway operation missing: {gw_list}"
+        assert json.loads(machine.succeed(state_command(1, "member", gw_select + " " + gw_id)))["operations"][0]["id"] == gw_id
+        machine.fail(state_command(1, "member", gw_select + " " + gw_id + " --recover"))
 
     def digests():
         paths = ["${mount}/authority.json"]
