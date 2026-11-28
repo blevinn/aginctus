@@ -670,6 +670,25 @@ pkgs.testers.runNixOSTest {
         assert status(i)["revision"]["id"] == r["id"]
     assert digests() == before, "retained authority or accepted records changed on recreation"
 
+    with subtest("historical component operation inspection"):
+        previous = revisions[0]
+        next_candidate = json.loads(machine.succeed(f"cat {operator_dir}/candidate-0.json"))
+        next_candidate["herdr"]["allowStateBootstrap"] = False
+        save(f"{operator_dir}/candidate-0.json", next_candidate)
+        machine.succeed(f"chown stateoperator {operator_dir}/candidate-0.json")
+        save(private + "/historical-promotion.json", {"apiVersion": "aginctus.dev/project-promotion-policy/v1alpha1",
+             "grants": [{**grants[0], "expectedId": previous["id"], "candidateDigest": hashlib.sha256(compact(next_candidate).encode()).hexdigest()}]})
+        machine.succeed(f"incus file push {private}/historical-promotion.json environment-state-service/etc/aginctus/promotion.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+        revisions[0] = json.loads(machine.succeed(state_command(0, "promoter", "promote --expect " + previous["id"])))
+        assert revisions[0]["id"] != previous["id"]
+        historic_grant = {"peerSha256": fingerprint("member"), **binding, "environmentId": descriptors[0]["id"],
+                          "revisionId": previous["id"], "workloadId": "herdr-client", "operation": "herdr-inspect"}
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": [historic_grant]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        historic = f"operations --herdr --revision {previous['id']}"
+        assert json.loads(machine.succeed(state_command(0, "member", historic + " " + boot["operationId"])))["operations"][0]["id"] == boot["operationId"]
+        machine.fail(state_command(0, "member", f"operations --herdr --revision {revisions[0]['id']}"))
+
     # Probe the listener directly: a denied operator CLI alone could mean
     # that its preliminary Incus connection failed before reaching mTLS.
     url = shlex.quote("https://${serviceIP}:8444/v1/accepted?environment=" + descriptors[0]["id"])
