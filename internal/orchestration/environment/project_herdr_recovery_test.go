@@ -80,6 +80,12 @@ func TestAcknowledgedHerdrStopRecoveryRetainsIdentityVolume(t *testing.T) {
 		t.Fatal("replacement instance accepted")
 	}
 	i.CreatedAt = now.Add(-time.Minute)
+	task := o.task
+	o.task = nil
+	if err := store.recoverProjectExecution(ctx, c.Environment, rev, grant, id, &o, func() bool { return true }); err == nil {
+		t.Fatal("missing acknowledged task accepted")
+	}
+	o.task = task
 	wrong := grant
 	wrong.Operation = "recover"
 	if err := store.recoverProjectExecution(ctx, c.Environment, rev, wrong, id, &o, func() bool { return true }); err == nil {
