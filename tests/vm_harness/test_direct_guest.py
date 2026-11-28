@@ -35,6 +35,15 @@ class GuestFixtureTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             fixture.fail("fixed command")
 
+    def test_assertion_line_only_fixed_command_and_source(self):
+        command = "joined-lifecycle-tests -test.v -test.run '^TestLocalNativeJoinedWorkloadHerdrVM$' -test.timeout=200s"
+        self.assertEqual(guest.assertion_line(command, "    local_binding_vm_test.go:134: private detail"), "134")
+        for output in ("instance_vm_test.go:134: private", "local_binding_vm_test.go:0134: private",
+                       "local_binding_vm_test.go:10000: private", "unrelated output"):
+            with self.subTest(output=output):
+                self.assertIsNone(guest.assertion_line(command, output))
+        self.assertIsNone(guest.assertion_line("other", "local_binding_vm_test.go:134: private"))
+
     @patch.object(guest.subprocess, "run")
     def test_timeout_is_not_expected_denial(self, run):
         run.side_effect = subprocess.TimeoutExpired("fixed", 1)

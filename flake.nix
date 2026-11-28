@@ -178,6 +178,12 @@
                 inherit self nixpkgs system;
                 nativeInstance = true;
               };
+          testenv-managed-native-joined-lifecycle =
+            import ./internal/testing/testenv/nix/disposable-worker-fixture.nix
+              {
+                inherit self nixpkgs system;
+                joinedLifecycle = true;
+              };
           testenv-independent-recovery = import ./internal/testing/testenv/nix/disposable-worker-fixture.nix {
             inherit self nixpkgs system;
             independentRecovery = true;

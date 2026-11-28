@@ -19,6 +19,7 @@ SUITE = (
     ("vm-harness-native-instance", None, ()),
     ("testenv-disposable-worker-fixture", "worker-lifecycle", ()),
     ("testenv-managed-native-instance", "native-instance", ("native_instance_scenario",)),
+    ("testenv-managed-native-joined-lifecycle", "native-joined-lifecycle", ("native_joined_lifecycle_scenario",)),
     ("testenv-independent-recovery", "independent-recovery", ()),
     ("testenv-payload-transfer", "payload-transfer", ("payload_transfer",)),
     ("testenv-nested-kvm", "nested-kvm", ("nested_kvm_guest_execution",)),
@@ -29,6 +30,7 @@ SUITE = (
 # Checked against the canonical Go catalog by TestManagedFixtureTargetParity.
 MANAGED_SCENARIOS = {
     "native-instance": "testenv-managed-native-instance",
+    "native-joined-lifecycle": "testenv-managed-native-joined-lifecycle",
 }
 LIFECYCLE = (
     "project_policy", "ephemeral_lifecycle", "retained_lifecycle", "scoped_ttl_recovery",
@@ -218,7 +220,7 @@ def _run(root, env, provenance, suite, profile):
                 name = ("testenv-recovery-receipt.json" if scenario == "independent-recovery"
                         else "testenv-fixture-receipt.json")
                 record = validate_receipt(read_receipt(entry["output"], name), scenario, extra, revision, digest)
-                if scenario not in ("independent-recovery", "native-instance"):
+                if scenario != "independent-recovery" and scenario not in MANAGED_SCENARIOS:
                     fingerprint = record["image_fingerprint"]
                     if base_fingerprint is not None and base_fingerprint != fingerprint:
                         raise ValueError("base image fingerprint mismatch")
