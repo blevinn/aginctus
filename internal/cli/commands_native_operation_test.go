@@ -13,7 +13,7 @@ func TestNativeOperationSelectionSeparatesComponentAuthority(t *testing.T) {
 		{"gateway-credentials", false, false, true, "gateway-credentials", "inspect"},
 		{"", true, false, false, "herdr-client", "herdr-inspect"},
 		{"", false, true, false, "gateway-credentials", "gateway-inspect"},
-		{"", true, false, true, "", ""},
+		{"", true, false, true, "herdr-client", "herdr-inspect"},
 		{"", false, true, true, "", ""},
 		{"worker", true, false, false, "", ""},
 		{"", true, true, false, "", ""},
