@@ -158,7 +158,8 @@ func runNativeScenario(ctx context.Context, b VMBackend, ref VMRef, scenario str
 		}
 		if state.result != "success" || (state.active != "activating" && state.active != "inactive") {
 			failure := nativeScenarioTerminalFailure(state)
-			if scenario == nativeInstanceScenario && failure == nativeScenarioFailure("step_9") {
+			if (scenario == nativeInstanceScenario && failure == nativeScenarioFailure("step_9")) ||
+				(scenario == nativeJoinedScenario && failure == nativeScenarioFailure("step_30")) {
 				// Best effort, while the same signed guest is still alive.
 				// No arbitrary output or change to cleanup/acceptance authority.
 				if line, ok := readNativeAssertionLine(ctx, b, ref); ok {
