@@ -84,11 +84,18 @@ nix build --no-link --no-update-lock-file .#testenv-native-joined-lifecycle-vm-i
 The image has an unenabled fixed `aginctus-testenv-native-joined-lifecycle.service`
 oneshot, a guest-local Incus daemon and no configured outer networking or
 SSH. Its restricted loopback TLS operator has no Incus administrator group.
-No worker acceptance or catalog mapping is added by this packaging step;
-do not use it with the native-instance scenario selector. Building the
-image or passing the standalone fixture does not verify managed execution.
-The next increment will bind this unit to the existing signed worker
-scenario path and verify it in a disposable worker.
+The fixed managed target binds this image to the signed
+`native-joined-lifecycle` selector, never to the native-instance selector.
+
+```sh
+nix develop -c just testenv-managed-native-joined-lifecycle
+```
+
+The receipt must contain the seven lifecycle gates and
+`native_joined_lifecycle_scenario`, not a native-instance pass. Building
+the image or passing the standalone fixture alone does not verify managed
+execution. Persistent worker admission and broader isolation remain
+separate. The full-stack scenario is still suspended.
 
 ## Nested KVM guest execution probe
 
