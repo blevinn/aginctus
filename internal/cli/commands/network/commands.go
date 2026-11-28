@@ -12,11 +12,11 @@ import (
 // particular, the firewall mutations never inherit --dry-run or --force.
 // Handlers keeps the network leaf grammar independent of the management backend.
 type Handlers struct {
-	Operation func(context.Context, string, bool, bool, io.Writer, io.Writer, *config.Config) int
-	Status func(context.Context, io.Writer, io.Writer, *config.Config) int
-	FirewallPolicy func(context.Context, io.Writer, io.Writer, *config.Config) int
+	Operation         func(context.Context, string, bool, bool, io.Writer, io.Writer, *config.Config) int
+	Status            func(context.Context, io.Writer, io.Writer, *config.Config) int
+	FirewallPolicy    func(context.Context, io.Writer, io.Writer, *config.Config) int
 	FirewallReconcile func(context.Context, io.Writer, io.Writer, *config.Config) int
-	FirewallEgress func(context.Context, io.Writer, io.Writer, *config.Config, bool) int
+	FirewallEgress    func(context.Context, io.Writer, io.Writer, *config.Config, bool) int
 }
 
 func Register(
@@ -45,7 +45,7 @@ func Register(
 
 	for _, item := range []struct {
 		name, operation string
-		aliases []string
+		aliases         []string
 	}{
 		{"apply", "upsert", []string{"ensure"}},
 		{"remove", "delete", []string{"teardown"}},

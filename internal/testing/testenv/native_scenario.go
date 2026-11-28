@@ -10,10 +10,10 @@ import (
 
 const (
 	nativeInstanceScenario = "native-instance"
-	nativeScenarioUnit = "aginctus-testenv-native-instance.service"
-	nativeScenarioTTL = 35 * time.Minute
-	nativeScenarioTimeout = 30 * time.Minute
-	systemctlGuest = "/run/current-system/sw/bin/systemctl"
+	nativeScenarioUnit     = "aginctus-testenv-native-instance.service"
+	nativeScenarioTTL      = 35 * time.Minute
+	nativeScenarioTimeout  = 30 * time.Minute
+	systemctlGuest         = "/run/current-system/sw/bin/systemctl"
 )
 
 // Fixed diagnostic stages are observations, not authority or proof of success.

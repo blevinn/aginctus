@@ -21,6 +21,7 @@ var provisionGatewayGuest = func(ctx context.Context, instance string, payload [
 	}
 	return nil
 }
+
 type gatewayDiscoveryInstance = workloadops.GatewayDiscoveryInstance
 
 func discoverGatewayIPv4(data []byte, project, network string) (string, error) {
@@ -31,7 +32,9 @@ func readWorkloadKey(path string) (string, error) { return workloadops.ReadWorkl
 // A failed inventory and a foreign/stopped target retain distinct errors.
 func checkRunningGatewayWorkload(ctx context.Context, name, id string) (bool, error) {
 	instances, err := statusInstances(ctx)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	if err := requireRunningOwnedInstance(instances, name, "workload", "agent-workload", id); err != nil {
 		return false, nil
 	}
@@ -40,10 +43,10 @@ func checkRunningGatewayWorkload(ctx context.Context, name, id string) (bool, er
 
 func runWorkloadGatewayProvision(ctx context.Context, args []string, stdout, stderr io.Writer, cfg *config.Config) int {
 	return workloadops.RunGatewayProvision(ctx, args, stdout, stderr, cfg, workloadops.GatewayProvisionActions{
-		CheckWorkload: checkRunningGatewayWorkload,
-		InspectProjects: inspectGatewayProjects,
+		CheckWorkload:    checkRunningGatewayWorkload,
+		InspectProjects:  inspectGatewayProjects,
 		InspectInstances: inspectGatewayInstances,
-		Service: gatewayStatusService,
-		Provision: provisionGatewayGuest,
+		Service:          gatewayStatusService,
+		Provision:        provisionGatewayGuest,
 	})
 }

@@ -18,19 +18,19 @@ import (
 // ScopedObservation preserves the distinction between project-inventory and
 // workload-ownership failures while keeping CLI-private Incus DTOs local.
 type ScopedObservation struct {
-	State string
+	State        string
 	InventoryErr error
-	LookupErr error
+	LookupErr    error
 }
 
 type ScopedActions struct {
-	Parse func([]string) (string, []string, error)
-	Observe func(context.Context, *config.Config, string, string, string, string, string) ScopedObservation
-	Lease func(incusscope.ProjectScope) (func(), error)
+	Parse            func([]string) (string, []string, error)
+	Observe          func(context.Context, *config.Config, string, string, string, string, string) ScopedObservation
+	Lease            func(incusscope.ProjectScope) (func(), error)
 	GuardControllers func(context.Context) error
-	Plan func(context.Context, native.InstanceIntent) (native.InstancePlan, error)
-	Ensure func(context.Context, native.InstanceIntent, func(context.Context) error) (native.InstanceEnsureResult, error)
-	Transition func(context.Context, native.InstanceLifecycleIntent) error
+	Plan             func(context.Context, native.InstanceIntent) (native.InstancePlan, error)
+	Ensure           func(context.Context, native.InstanceIntent, func(context.Context) error) (native.InstanceEnsureResult, error)
+	Transition       func(context.Context, native.InstanceLifecycleIntent) error
 }
 
 // Scoped previews never authorize mutation or execute the plan.

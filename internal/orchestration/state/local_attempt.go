@@ -28,15 +28,15 @@ var localAttemptID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 // This same-UID local record grants NO principal, controller, Incus or
 // cross-user/root write authority. It is not a production audit attestation.
 type LocalUnverifiedAttempt struct {
-	APIVersion  string `json:"apiVersion"`
-	ID          string `json:"id"`
-	RevisionID  string `json:"revisionID"`
-	Generation  uint64 `json:"generation"`
-	Deployment  string `json:"deploymentID"`
-	Project     string `json:"incusProject"`
-	Workload    string `json:"workloadID"`
-	Operation   string `json:"operation"`
-	Outcome     string `json:"outcome"`
+	APIVersion string `json:"apiVersion"`
+	ID         string `json:"id"`
+	RevisionID string `json:"revisionID"`
+	Generation uint64 `json:"generation"`
+	Deployment string `json:"deploymentID"`
+	Project    string `json:"incusProject"`
+	Workload   string `json:"workloadID"`
+	Operation  string `json:"operation"`
+	Outcome    string `json:"outcome"`
 }
 
 func (a LocalUnverifiedAttempt) validate() error {

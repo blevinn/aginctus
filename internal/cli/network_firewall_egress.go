@@ -4,8 +4,8 @@ import (
 	"context"
 	"io"
 
-	networkops "github.com/blevinn/aginctus/internal/cli/operations/network"
 	gatewayops "github.com/blevinn/aginctus/internal/cli/operations/gateway"
+	networkops "github.com/blevinn/aginctus/internal/cli/operations/network"
 	"github.com/blevinn/aginctus/internal/config"
 	"github.com/blevinn/aginctus/internal/host/net/firewall"
 )
@@ -14,13 +14,13 @@ type egressStateFile = firewall.EgressStateFile
 
 func networkEgressActions() networkops.EgressActions {
 	return networkops.EgressActions{
-		EffectiveUID: firewallEffectiveUID,
-		Lock: firewall.LockEgress,
-		InspectLink: firewall.InspectLink,
+		EffectiveUID:  firewallEffectiveUID,
+		Lock:          firewall.LockEgress,
+		InspectLink:   firewall.InspectLink,
 		EffectiveZone: firewall.Busctl{}.EffectiveZone,
-		ReadIncus: gatewayops.QueryIncusEgress,
-		Network: getFirewallNetwork,
-		Command: firewallCommand,
+		ReadIncus:     gatewayops.QueryIncusEgress,
+		Network:       getFirewallNetwork,
+		Command:       firewallCommand,
 	}
 }
 

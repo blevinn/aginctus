@@ -10,9 +10,9 @@ import (
 
 type Handlers struct {
 	CheckMutation func(*config.Config, string) error
-	Register func(string, string, string, string, string, bool, io.Writer, io.Writer) int
-	RenderModel func(*config.Config, string, string) ([]byte, error)
-	AddAssets func(*cobra.Command, *cobra.Command, *cobra.Command, *int, config.Options, func() (*config.Config, error))
+	Register      func(string, string, string, string, string, bool, io.Writer, io.Writer) int
+	RenderModel   func(*config.Config, string, string) ([]byte, error)
+	AddAssets     func(*cobra.Command, *cobra.Command, *cobra.Command, *int, config.Options, func() (*config.Config, error))
 }
 
 // Register owns the provider/model Cobra declaration and legacy-compatible

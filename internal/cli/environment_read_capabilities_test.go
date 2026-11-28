@@ -12,23 +12,31 @@ import (
 const phaseOneEnvironmentID = "11111111-1111-4111-8111-111111111111"
 
 type phaseOneVerifier struct{ binding environment.Binding }
+
 func (v phaseOneVerifier) VerifyProject(_ context.Context, project string) (environment.Binding, error) {
-	if project != v.binding.Project { return environment.Binding{}, context.Canceled }
+	if project != v.binding.Project {
+		return environment.Binding{}, context.Canceled
+	}
 	return v.binding, nil
 }
 
 type phaseOneEnrollment struct{ descriptor environment.Descriptor }
+
 func (e phaseOneEnrollment) Enrolled(_ context.Context, binding environment.Binding) ([]environment.Descriptor, error) {
-	if binding != e.descriptor.Binding { return nil, context.Canceled }
+	if binding != e.descriptor.Binding {
+		return nil, context.Canceled
+	}
 	return []environment.Descriptor{e.descriptor}, nil
 }
 
 type phaseOnePublished struct{}
+
 func (phaseOnePublished) ReadAccepted(context.Context, environment.Descriptor) (*environment.AcceptedRevision, *environment.Candidate, error) {
 	return nil, nil, nil
 }
 
 type phaseOneConfigured struct{}
+
 func (phaseOneConfigured) ReadConfigured(context.Context, environment.Descriptor) (environment.Candidate, error) {
 	return environment.Candidate{}, context.Canceled
 }
@@ -46,11 +54,16 @@ func TestPhaseOneReadCapabilityCompositionPreservesFailClosedCLI(t *testing.T) {
 		}},
 	}
 	readers, err := NewEnvironmentReadCapabilities(catalog, phaseOnePublished{}, phaseOneConfigured{})
-	if err != nil { t.Fatal(err) }
-	for _, tc := range []struct{args []string; fragment string}{
-		{[]string{"--incus-project","team","environment","list","-o","json"}, phaseOneEnvironmentID},
-		{[]string{"--incus-project","team","environment","show",phaseOneEnvironmentID,"-o","json"}, phaseOneEnvironmentID},
-		{[]string{"--incus-project","team","--environment","dev","state","show","-o","json"}, "\"hasAccepted\": false"},
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		args     []string
+		fragment string
+	}{
+		{[]string{"--incus-project", "team", "environment", "list", "-o", "json"}, phaseOneEnvironmentID},
+		{[]string{"--incus-project", "team", "environment", "show", phaseOneEnvironmentID, "-o", "json"}, phaseOneEnvironmentID},
+		{[]string{"--incus-project", "team", "--environment", "dev", "state", "show", "-o", "json"}, "\"hasAccepted\": false"},
 	} {
 		var stdout, stderr bytes.Buffer
 		status := RunWithReadCapabilities(context.Background(), tc.args, &stdout, &stderr, nil, nil, nil, readers)
@@ -61,9 +74,9 @@ func TestPhaseOneReadCapabilityCompositionPreservesFailClosedCLI(t *testing.T) {
 	// This bundle intentionally does not synthesize a logical workload
 	// reader from a candidate or from Incus instance labels.
 	for _, args := range [][]string{
-		{"--incus-project","foreign","environment","list","-o","json"},
-		{"--incus-project","team","--environment","dev","workloads","list","-o","json"},
-		{"--incus-project","team","--environment","dev","state","diff","-o","json"},
+		{"--incus-project", "foreign", "environment", "list", "-o", "json"},
+		{"--incus-project", "team", "--environment", "dev", "workloads", "list", "-o", "json"},
+		{"--incus-project", "team", "--environment", "dev", "state", "diff", "-o", "json"},
 	} {
 		var stdout, stderr bytes.Buffer
 		status := RunWithReadCapabilities(context.Background(), args, &stdout, &stderr, nil, nil, nil, readers)

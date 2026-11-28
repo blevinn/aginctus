@@ -183,9 +183,10 @@ in
 
   config = mkIf cfg.enable {
     environment.etc."aginctus/environment-candidate.json" =
-      lib.mkIf (cfg.environmentCandidate != null) {
-        source = jsonFormat.generate "aginctus-nixos-environment-candidate.json" environmentCandidateSpec;
-      };
+      lib.mkIf (cfg.environmentCandidate != null)
+        {
+          source = jsonFormat.generate "aginctus-nixos-environment-candidate.json" environmentCandidateSpec;
+        };
     assertions = [
       {
         assertion = cfg.environmentCandidate == null || environmentSchema.valid cfg.environmentCandidate;

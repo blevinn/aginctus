@@ -16,12 +16,20 @@ import (
 func ProductionEnrollmentReads(
 	ctx context.Context, privateConfigPath string,
 ) (client.EnvironmentReader, func(), error) {
-	if ctx == nil { return nil, nil, errors.New("restricted project reads require context") }
-	if err := ctx.Err(); err != nil { return nil, nil, err }
+	if ctx == nil {
+		return nil, nil, errors.New("restricted project reads require context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	config, err := ReadRestrictedOperatorReadConfig(privateConfigPath)
-	if err != nil { return nil, nil, errors.New("restricted project read configuration unavailable") }
+	if err != nil {
+		return nil, nil, errors.New("restricted project read configuration unavailable")
+	}
 	scoped, err := OpenExplicitRestrictedIncusProject(ctx, config.Connection())
-	if err != nil { return nil, nil, errors.New("restricted project TLS connection unavailable") }
+	if err != nil {
+		return nil, nil, errors.New("restricted project TLS connection unavailable")
+	}
 	catalog := NewRestrictedIncusReadCatalog(scoped, config.TrustedServerSHA256)
-	return CatalogClientReader{Catalog: catalog}, func(){ scoped.Disconnect() }, nil
+	return CatalogClientReader{Catalog: catalog}, func() { scoped.Disconnect() }, nil
 }

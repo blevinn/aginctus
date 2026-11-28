@@ -5,8 +5,8 @@ import (
 	"io"
 	"os/exec"
 
-	"github.com/blevinn/aginctus/internal/config"
 	imageops "github.com/blevinn/aginctus/internal/cli/operations/images"
+	"github.com/blevinn/aginctus/internal/config"
 	incusscope "github.com/blevinn/aginctus/internal/incus"
 )
 
@@ -37,12 +37,12 @@ func verifyScopedImageProject(ctx context.Context, scope incusscope.ProjectScope
 
 func runScopedImageImport(ctx context.Context, args []string, stdout, stderr io.Writer, cfg *config.Config) int {
 	return imageops.RunScopedImageImport(ctx, args, stdout, stderr, cfg, imageops.ScopedImportActions{
-		Lease: acquireScopedImageMutationLease,
-		Verify: verifyScopedImageProject,
-		ReadAlias: readScopedImageAlias,
-		Artifact: imageArtifact,
+		Lease:       acquireScopedImageMutationLease,
+		Verify:      verifyScopedImageProject,
+		ReadAlias:   readScopedImageAlias,
+		Artifact:    imageArtifact,
 		Fingerprint: imageFingerprint,
-		Import: importScopedImage,
+		Import:      importScopedImage,
 	})
 }
 
@@ -52,6 +52,7 @@ func runScopedImageImport(ctx context.Context, args []string, stdout, stderr io.
 func scopedImageLeaseAddress(scope incusscope.ProjectScope) (string, error) {
 	return imageops.ScopedImageLeaseAddress(scope)
 }
+
 var acquireScopedImageMutationLease = imageops.AcquireScopedImageMutationLease
 
 // images_scoped_owned_import.go — established CLI adapter surface.
@@ -79,11 +80,11 @@ func availableForOwnedImport(images []observedClaimedImage, alias, fingerprint s
 
 func runScopedOwnedImageImport(ctx context.Context, args []string, stdout, stderr io.Writer, cfg *config.Config) int {
 	return imageops.RunScopedOwnedImageImport(ctx, args, stdout, stderr, cfg, imageops.OwnedImportActions{
-		Lease: acquireScopedImageMutationLease,
-		Verify: verifyScopedImageProject,
-		Inventory: inspectOwnedScopedImageInventory,
-		Artifact: imageArtifact,
+		Lease:       acquireScopedImageMutationLease,
+		Verify:      verifyScopedImageProject,
+		Inventory:   inspectOwnedScopedImageInventory,
+		Artifact:    imageArtifact,
 		Fingerprint: imageFingerprint,
-		Import: importOwnedScopedImage,
+		Import:      importOwnedScopedImage,
 	})
 }

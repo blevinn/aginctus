@@ -18,28 +18,36 @@ func legacyPreviewFixture(t *testing.T) ([]string, string) {
 	d := t.TempDir()
 	legacy := acceptedstate.DeploymentSpec{
 		APIVersion: acceptedstate.DeploymentAPIVersion,
-		Kind: acceptedstate.DeploymentKind,
+		Kind:       acceptedstate.DeploymentKind,
 		Selection: acceptedstate.SelectionManifest{
-			APIVersion: acceptedstate.SelectionAPIVersion,
-			Kind: acceptedstate.SelectionKind,
+			APIVersion:   acceptedstate.SelectionAPIVersion,
+			Kind:         acceptedstate.SelectionKind,
 			DeploymentID: "old", IncusProject: "project1",
 			SelectedWorkloads: []string{"worker"},
 		},
 		Workloads: []acceptedstate.WorkloadSpec{{
 			ID: "worker", InstanceName: "worker-instance",
-			InstanceType: "container",
+			InstanceType:     "container",
 			ImageFingerprint: strings.Repeat("a", 64),
-			Profiles: []string{"base"}, EnsureRunning: true,
+			Profiles:         []string{"base"}, EnsureRunning: true,
 		}},
 	}
 	digest, err := legacy.Digest()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	spec, err := legacy.Canonical()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	legacyPath := filepath.Join(d, "legacy.json")
-	if err := os.WriteFile(legacyPath, spec, 0o600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(legacyPath, spec, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	mappingPath := filepath.Join(d, "mappings.json")
-	if err := os.WriteFile(mappingPath, []byte(`[{"legacyId":"worker","targetId":"new-worker","instanceName":"worker-instance"}]`), 0o600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(mappingPath, []byte(`[{"legacyId":"worker","targetId":"new-worker","instanceName":"worker-instance"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	args := []string{
 		"--legacy-path", legacyPath, "--legacy-deployment", "old",
 		"--expected-legacy-digest", digest,
@@ -53,9 +61,13 @@ func legacyPreviewFixture(t *testing.T) ([]string, string) {
 func TestLegacyPreviewCommandIsReadOnlyAndExplicit(t *testing.T) {
 	args, _ := legacyPreviewFixture(t)
 	var output bytes.Buffer
-	if err := run(args, &output); err != nil { t.Fatal(err) }
+	if err := run(args, &output); err != nil {
+		t.Fatal(err)
+	}
 	var report environment.LegacyCandidatePreview
-	if err := json.Unmarshal(output.Bytes(), &report); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
 	if report.Candidate.Environment.Binding.Project != "project1" ||
 		report.Candidate.Environment.ID != "7c82e6d1-1212-4123-8123-0123456789ab" ||
 		len(report.Candidate.Workloads) != 1 ||
@@ -98,7 +110,9 @@ func TestLegacyPreviewRejectsMalformedMappingsWithoutOutput(t *testing.T) {
 		`[{"legacyId":"worker","targetId":"new-worker","instanceName":null}]`,
 		`{}`,
 	} {
-		if err := os.WriteFile(mappingPath, []byte(invalid), 0o600); err != nil { t.Fatal(err) }
+		if err := os.WriteFile(mappingPath, []byte(invalid), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		var output bytes.Buffer
 		if err := run(args, &output); err == nil || output.Len() != 0 {
 			t.Fatalf("accepted invalid mapping %s", invalid)

@@ -19,9 +19,9 @@ import (
 // does not claim that an Incus project equals an Aginctus environment.
 func runTypedScopedWorkloadStatus(ctx context.Context, project, name string, runningOnly bool, format clioutput.Format, out io.Writer, cfg *config.Config) error {
 	reader := workload.ScopedStatusReader{
-		Config: cfg,
-		Verify: verifyScopedImageProject,
-		Inspect: inspectScopedInstances,
+		Config:   cfg,
+		Verify:   verifyScopedImageProject,
+		Inspect:  inspectScopedInstances,
 		MaxBytes: maxProjectListBytes,
 	}
 	c := client.New(client.Options{ScopedWorkloadReader: reader})

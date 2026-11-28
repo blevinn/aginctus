@@ -13,9 +13,9 @@ import (
 func NewAcceptance(handlers Handlers) *cobra.Command {
 	var cfg testenv.IncusAcceptanceOptions
 	cmd := &cobra.Command{
-		Use: "acceptance",
+		Use:   "acceptance",
 		Short: "Run approved disposable-worker lifecycle acceptance",
-		Args: cobra.NoArgs,
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg.Revision = handlers.Revision
 			report, err := handlers.Accept(cmd.Context(), cfg)

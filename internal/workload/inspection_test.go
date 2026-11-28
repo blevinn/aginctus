@@ -14,9 +14,13 @@ func TestScopedReadRejectsUnverifiedAndMalformedInventory(t *testing.T) {
 	loader := config.NewLoader()
 	loader.SystemPath, loader.UserPath, loader.Environment = "", "", nil
 	cfg, err := loader.Load(config.Options{})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	scope, err := cfg.IncusProjectScope()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	verified := 0
 	read := 0
 	verify := func(context.Context, incusscope.ProjectScope) error { verified++; return nil }
@@ -47,8 +51,8 @@ func TestScopedReadRejectsUnverifiedAndMalformedInventory(t *testing.T) {
 
 func TestScopedFindOwnershipCollision(t *testing.T) {
 	instances := []InspectedInstance{{Name: "a", Status: "Running", Config: map[string]string{
-		"user.aginctus.managed":"true", "user.aginctus.resource":"workload",
-		"user.aginctus.role":"agent-workload", "user.aginctus.workload":"dev",
+		"user.aginctus.managed": "true", "user.aginctus.resource": "workload",
+		"user.aginctus.role": "agent-workload", "user.aginctus.workload": "dev",
 	}}}
 	if status, err := FindScopedManagedInstance(instances, "a", "workload", "agent-workload", "dev"); err != nil || status != "Running" {
 		t.Fatalf("owned status=%q err=%v", status, err)

@@ -227,7 +227,6 @@ func (r *IncusAcceptanceReport) set(id, status string) {
 	}
 }
 
-
 type incusRootVolumeInventory interface {
 	RootVolumePresent(context.Context, string, string) (bool, error)
 }

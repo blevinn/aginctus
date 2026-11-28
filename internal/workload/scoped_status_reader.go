@@ -63,7 +63,7 @@ func (r ScopedStatusReader) ReadScopedWorkloadStatus(ctx context.Context, reques
 	}
 	result := api.ScopedWorkloadStatusList{
 		TypeMeta: api.NewTypeMeta("ScopedWorkloadStatusList"),
-		Project: request.Project, Items: []api.ScopedWorkloadStatus{},
+		Project:  request.Project, Items: []api.ScopedWorkloadStatus{},
 	}
 	for _, spec := range specs {
 		if err := ctx.Err(); err != nil {

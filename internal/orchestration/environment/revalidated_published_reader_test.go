@@ -8,10 +8,10 @@ import (
 )
 
 type changingProjectVerifier struct {
-	first Binding
+	first  Binding
 	second Binding
-	calls int
-	err error
+	calls  int
+	err    error
 }
 
 func (v *changingProjectVerifier) VerifyProject(_ context.Context, _ string) (Binding, error) {

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"io"
 
+	workloadops "github.com/blevinn/aginctus/internal/cli/operations/workload"
 	"github.com/blevinn/aginctus/internal/config"
 	"github.com/blevinn/aginctus/internal/orchestration/native"
-	workloadops "github.com/blevinn/aginctus/internal/cli/operations/workload"
 )
 
 // Exact-project native apply, preview and start/stop wiring retain explicit guards and native SDK injection.
@@ -25,20 +25,22 @@ func classifyScopedWorkloadDiff(plan native.InstancePlan, identity native.Instan
 
 func observeScopedWorkload(ctx context.Context, cfg *config.Config, project, name, resource, role, id string) workloadops.ScopedObservation {
 	_, instances, err := readScopedManagedInstances(ctx, cfg, project)
-	if err != nil { return workloadops.ScopedObservation{InventoryErr: err} }
+	if err != nil {
+		return workloadops.ScopedObservation{InventoryErr: err}
+	}
 	state, err := findScopedManagedInstance(instances, name, resource, role, id)
 	return workloadops.ScopedObservation{State: state, LookupErr: err}
 }
 
 func scopedWorkloadActions() workloadops.ScopedActions {
 	return workloadops.ScopedActions{
-		Parse: parseScopedInstanceStatusArgs,
-		Observe: observeScopedWorkload,
-		Lease: acquireScopedImageMutationLease,
+		Parse:            parseScopedInstanceStatusArgs,
+		Observe:          observeScopedWorkload,
+		Lease:            acquireScopedImageMutationLease,
 		GuardControllers: requireNoKnownLifecycleUnits,
-		Plan: planScopedExistingWorkloadDiff,
-		Ensure: ensureScopedExistingWorkload,
-		Transition: transitionScopedWorkloadState,
+		Plan:             planScopedExistingWorkloadDiff,
+		Ensure:           ensureScopedExistingWorkload,
+		Transition:       transitionScopedWorkloadState,
 	}
 }
 

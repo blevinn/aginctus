@@ -13,15 +13,15 @@ import (
 // Keep dependency direction enforceable as handlers move out of the flat root.
 func TestCLICommandAndOperationImportBoundaries(t *testing.T) {
 	for _, tc := range []struct {
-		root string
+		root      string
 		forbidden func(string) bool
 	}{
 		{
-			root: "commands",
+			root:      "commands",
 			forbidden: func(path string) bool { return cliImportForbidden("commands", path) },
 		},
 		{
-			root: "operations",
+			root:      "operations",
 			forbidden: func(path string) bool { return cliImportForbidden("operations", path) },
 		},
 	} {

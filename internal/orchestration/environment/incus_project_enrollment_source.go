@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	incusEnvironmentEnrollmentKey = "user.aginctus.environments"
-	incusEnvironmentEnrollmentVersion = "aginctus.io/environment-enrollment/v1alpha1"
+	incusEnvironmentEnrollmentKey      = "user.aginctus.environments"
+	incusEnvironmentEnrollmentVersion  = "aginctus.io/environment-enrollment/v1alpha1"
 	maxIncusEnvironmentEnrollmentBytes = 64 << 10
 )
 
