@@ -38,7 +38,7 @@ def fixture_receipt(
         or not receipt_re.fullmatch(r"[0-9a-f]{64}", lock_sha256)
     ):
         raise ValueError("worker fixture receipt identity or status unverified")
-    if scenario not in ("", "native-instance"):
+    if scenario not in ("", "native-instance", "native-joined-lifecycle"):
         raise ValueError("unreviewed fixture scenario")
     checks = {}
     for item in report["results"]:
@@ -47,10 +47,14 @@ def fixture_receipt(
             raise ValueError("duplicate worker evidence check")
         checks[key] = item["status"]
     required = list(REQUIRED_LIFECYCLE)
-    if scenario:
-        required.append("native_instance_scenario")
-    elif checks.get("native_instance_scenario") != "not_verified":
-        raise ValueError("unexpected scenario evidence")
+    for name, gate in (
+        ("native-instance", "native_instance_scenario"),
+        ("native-joined-lifecycle", "native_joined_lifecycle_scenario"),
+    ):
+        if scenario == name:
+            required.append(gate)
+        elif checks.get(gate) != "not_verified":
+            raise ValueError("unexpected scenario evidence")
     if require_payload_transfer:
         if scenario:
             raise ValueError("payload fixture must use the base image lifecycle")
