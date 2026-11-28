@@ -5,7 +5,9 @@
   nixpkgs,
   system,
   nativeInstance ? false,
+  joinedLifecycle ? false,
 }:
+assert !(nativeInstance && joinedLifecycle);
 let
   pkgs = import nixpkgs { inherit system; };
   nestedKvmProbe = pkgs.writeShellScriptBin "aginctus-testenv-kvm-probe" ''
@@ -16,8 +18,8 @@ let
     modules = [
       "${nixpkgs}/nixos/modules/virtualisation/incus-virtual-machine.nix"
       (
-        if nativeInstance then
-          import ./native-instance-guest.nix { inherit self nixpkgs system; }
+        if nativeInstance || joinedLifecycle then
+          import ./native-scenario-guest.nix { inherit self nixpkgs system joinedLifecycle; }
         else
           import ../../../../tests/nix/vm-harness/aginctus-host.nix { inherit self system; }
       )
@@ -79,7 +81,7 @@ let
         properties:
           os: NixOS
           description: Aginctus isolated disposable test VM${
-            if nativeInstance then " (native-instance)" else ""
+            if nativeInstance then " (native-instance)" else if joinedLifecycle then " (native-joined-lifecycle)" else ""
           }
           type: virtual-machine
         YAML
