@@ -616,6 +616,9 @@ pkgs.testers.runNixOSTest {
                     machine.fail(republish + republish_args(incarnations, new, "2000-01-01T00:00:00Z"))
                     machine.fail(republish + republish_args(["2000-01-01T00:00:00Z", incarnations[1]], new))
                     machine.fail(republish + republish_args(incarnations, [incarnations[0], new[1]]))
+                    machine.succeed(f"incus storage volume set default {volume} user.aginctus.environment-id=11111111-1111-4111-8111-111111111111 {gateway_scope}")
+                    machine.fail(republish + republish_args(incarnations, new))  # Foreign storage is never adopted.
+                    machine.succeed(f"incus storage volume set default {volume} user.aginctus.environment-id={gateway_env} {gateway_scope}")
                     receipt = json.loads(machine.succeed(republish + republish_args(incarnations, new), timeout=180))["receipt"]
                     assert receipt["verified"]
                     assert json.loads(machine.succeed(republish + republish_args(incarnations, new), timeout=180))["receipt"] == receipt
