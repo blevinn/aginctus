@@ -12,6 +12,11 @@ let
     nativeInstance = true;
   }).guest.config;
   nativeService = nativeCfg.systemd.services.aginctus-testenv-native-instance;
+  joinedCfg = (import ./incus-vm-image.nix {
+    inherit self nixpkgs system;
+    joinedLifecycle = true;
+  }).guest.config;
+  joinedService = joinedCfg.systemd.services.aginctus-testenv-native-joined-lifecycle;
 in
 assert cfg.virtualisation.incus.enable;
 assert cfg.services.aginctus.enable;
@@ -33,6 +38,19 @@ assert !nativeCfg.networking.useDHCP;
 assert nativeService.wantedBy == [ ];
 assert nativeService.serviceConfig.Type == "oneshot";
 assert nativeService.serviceConfig.RemainAfterExit;
+assert !(cfg.systemd.services ? aginctus-testenv-native-joined-lifecycle);
+assert !(nativeCfg.systemd.services ? aginctus-testenv-native-joined-lifecycle);
+assert !(joinedCfg.systemd.services ? aginctus-testenv-native-instance);
+assert joinedCfg.virtualisation.incus.enable;
+assert joinedCfg.virtualisation.incus.agent.enable;
+assert !joinedCfg.services.openssh.enable;
+assert !joinedCfg.networking.useDHCP;
+assert !joinedCfg.systemd.network.enable;
+assert !joinedCfg.networking.networkmanager.enable;
+assert joinedCfg.users.users.operator.extraGroups == [ ];
+assert joinedService.wantedBy == [ ];
+assert joinedService.serviceConfig.Type == "oneshot";
+assert joinedService.serviceConfig.RemainAfterExit;
 # This is a pure module evaluation guard. It does not boot a VM, import
 # anything into a host Incus daemon, or attest network isolation.
 pkgs.runCommand "aginctus-incus-vm-image-policy-check" { } ''
