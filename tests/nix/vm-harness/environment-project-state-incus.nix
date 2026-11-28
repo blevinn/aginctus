@@ -52,6 +52,11 @@ pkgs.testers.runNixOSTest {
   name = "aginctus-environment-project-state-incus";
   nodes.machine = { ... }: {
     system.stateVersion = "26.05";
+    networking.dhcpcd.allowInterfaces = [ "eth0" ];
+    boot.kernel.sysctl = {
+      "net.bridge.bridge-nf-call-iptables" = 0;
+      "net.bridge.bridge-nf-call-ip6tables" = 0;
+    };
     networking.nftables.enable = true;
     networking.firewall.interfaces.state-mgmt.allowedTCPPorts = [ 8443 ];
     networking.firewall.interfaces.gateway-mgmt = {
@@ -91,6 +96,7 @@ pkgs.testers.runNixOSTest {
       pkgs.jq
       pkgs.openssl
       pkgs.curl
+      pkgs.strace
     ];
   };
 
@@ -371,6 +377,16 @@ pkgs.testers.runNixOSTest {
             assert len(provisioned["result"]["native"]["effects"]) == 7
             repeated = json.loads(machine.succeed(command + "provision" + args, timeout=120))
             assert not repeated["result"]["native"]["effects"]
+            machine.succeed(command + "stage-runtime" + args, timeout=180)
+            # Close public DNS/HTTPS egress for the whole disposable VM after
+            # staging. Trace network destinations in the installed command
+            # process tree with string payloads suppressed.
+            machine.succeed("nft add table inet gateway_offline")
+            for chain in ("output", "forward"):
+                machine.succeed(f"nft 'add chain inet gateway_offline {chain} {{ type filter hook {chain} priority -10; policy accept; }}'")
+                for protocol, ports in (("tcp", "{ 53, 443 }"), ("udp", "53")):
+                    machine.succeed(f"nft 'add rule inet gateway_offline {chain} oifname eth0 {protocol} dport {ports} counter reject'")
+            command = f"strace -f -qq -s 0 -e trace=connect,sendto -A -o {private}/gateway-connect.trace " + command
             machine.succeed(f"incus list {gateway_scope} --format json | jq -e 'length == 2 and all(.[]; .status == \"Stopped\")'")
             machine.succeed(f"incus storage volume get default {volume} user.aginctus.environment-id {gateway_scope} | grep -Fx {gateway_env}")
             machine.fail(f"incus storage volume show default {volume} --project ${project}")
@@ -465,6 +481,10 @@ pkgs.testers.runNixOSTest {
             assert republished["receipt"]["verified"]
             assert json.loads(machine.succeed(command + "start" + args, timeout=320))["result"]["ready"] == [pg, llm]
             assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
+            # The installed commands have no reason to resolve or connect to
+            # any registry. The daemon and guest processes are not covered by
+            # this process trace; their external access is separately blocked.
+            machine.fail(f"grep -E 'sin6?_port=htons\\((53|443)\\)' {private}/gateway-connect.trace")
         observed = json.loads(machine.succeed(preview))
         assert observed["revision"] == revisions[1] and observed["physical"] == {**binding, "project": gateway_project}
         assert observed["databasePresent"] and not observed["writerPin"] and observed["runtime"] == "gated"
