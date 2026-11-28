@@ -10,23 +10,37 @@ import (
 
 const (
 	nativeInstanceScenario = "native-instance"
+	nativeJoinedScenario   = "native-joined-lifecycle"
+	nativeJoinedUnit       = "aginctus-testenv-native-joined-lifecycle.service"
 	nativeScenarioUnit     = "aginctus-testenv-native-instance.service"
 	nativeScenarioTTL      = 35 * time.Minute
 	nativeScenarioTimeout  = 30 * time.Minute
 	systemctlGuest         = "/run/current-system/sw/bin/systemctl"
 )
 
+// Only reviewed image-time services and their corresponding evidence gates.
+func nativeScenarioBinding(name string) (unit, gate string, ok bool) {
+	switch name {
+	case nativeInstanceScenario:
+		return nativeScenarioUnit, "native_instance_scenario", true
+	case nativeJoinedScenario:
+		return nativeJoinedUnit, "native_joined_lifecycle_scenario", true
+	default:
+		return "", "", false
+	}
+}
+
 // Fixed diagnostic stages are observations, not authority or proof of success.
 type nativeScenarioFailure string
 
 func (e nativeScenarioFailure) Error() string { return string(e) }
 
-func nativeScenarioFailureStage(err error) string {
+func nativeScenarioFailureStage(gate string, err error) string {
 	var failure nativeScenarioFailure
 	if errors.As(err, &failure) {
-		return "native_instance_scenario_" + string(failure)
+		return gate + "_" + string(failure)
 	}
-	return "native_instance_scenario"
+	return gate
 }
 
 // The pinned direct-guest adapter encodes its last fixture operation in
@@ -73,11 +87,11 @@ func parseNativeScenarioState(output string) (nativeScenarioState, error) {
 	return s, nil
 }
 
-func readNativeScenarioState(ctx context.Context, b VMBackend, ref VMRef) (nativeScenarioState, error) {
+func readNativeScenarioState(ctx context.Context, b VMBackend, ref VMRef, unit string) (nativeScenarioState, error) {
 	out, err := b.Exec(ctx, ref, []string{systemctlGuest, "show",
 		"--property=LoadState", "--property=ActiveState", "--property=SubState",
 		"--property=Result", "--property=ExecMainCode", "--property=ExecMainStatus",
-		nativeScenarioUnit}, 10*time.Second)
+		unit}, 10*time.Second)
 	if err != nil {
 		return nativeScenarioState{}, nativeScenarioFailure("transport")
 	}
@@ -104,14 +118,18 @@ func parseNativeAssertionLine(output string) (int, bool) {
 	return line, err == nil && line >= 1 && line <= 9999 && output == strconv.Itoa(line)+"\n"
 }
 
-// runNativeInstanceScenario uses only the signed guest execution capability.
+// runNativeScenario uses only the signed guest execution capability.
 // Launch once and poll bounded guest unit state; never retry an uncertain
 // launch or widen the per-exec deadline. VM destruction is the caller's
 // independent cleanup path even after a cancelled or failed poll.
-func runNativeInstanceScenario(ctx context.Context, b VMBackend, ref VMRef) error {
+func runNativeScenario(ctx context.Context, b VMBackend, ref VMRef, scenario string) error {
+	unit, _, ok := nativeScenarioBinding(scenario)
+	if !ok {
+		return errors.New("unreviewed native scenario")
+	}
 	ctx, cancel := context.WithTimeout(ctx, nativeScenarioTimeout)
 	defer cancel()
-	initial, err := readNativeScenarioState(ctx, b, ref)
+	initial, err := readNativeScenarioState(ctx, b, ref, unit)
 	if err != nil {
 		return nativeScenarioFailure("initial_" + err.Error())
 	}
@@ -119,7 +137,7 @@ func runNativeInstanceScenario(ctx context.Context, b VMBackend, ref VMRef) erro
 		initial.result != "success" || initial.code != "0" || initial.status != "0" {
 		return nativeScenarioFailure("initial_state")
 	}
-	out, err := b.Exec(ctx, ref, []string{systemctlGuest, "start", "--no-block", nativeScenarioUnit}, 10*time.Second)
+	out, err := b.Exec(ctx, ref, []string{systemctlGuest, "start", "--no-block", unit}, 10*time.Second)
 	if err != nil {
 		return nativeScenarioFailure("launch_transport")
 	}
@@ -130,7 +148,7 @@ func runNativeInstanceScenario(ctx context.Context, b VMBackend, ref VMRef) erro
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		state, err := readNativeScenarioState(ctx, b, ref)
+		state, err := readNativeScenarioState(ctx, b, ref, unit)
 		if err != nil {
 			return nativeScenarioFailure("poll_" + err.Error())
 		}
@@ -140,7 +158,7 @@ func runNativeInstanceScenario(ctx context.Context, b VMBackend, ref VMRef) erro
 		}
 		if state.result != "success" || (state.active != "activating" && state.active != "inactive") {
 			failure := nativeScenarioTerminalFailure(state)
-			if failure == nativeScenarioFailure("step_9") {
+			if scenario == nativeInstanceScenario && failure == nativeScenarioFailure("step_9") {
 				// Best effort, while the same signed guest is still alive.
 				// No arbitrary output or change to cleanup/acceptance authority.
 				if line, ok := readNativeAssertionLine(ctx, b, ref); ok {
