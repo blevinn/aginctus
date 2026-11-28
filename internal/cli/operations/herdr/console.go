@@ -15,8 +15,8 @@ import (
 // attaching the host terminal to the preexisting guest console command.
 type ConsoleActions struct {
 	Inspect func(context.Context) ([]workloadops.InspectedInstance, error)
-	Find func([]workloadops.InspectedInstance, string, string, string, string) (string, error)
-	Launch func(context.Context, string, io.Reader, io.Writer, io.Writer) error
+	Find    func([]workloadops.InspectedInstance, string, string, string, string) (string, error)
+	Launch  func(context.Context, string, io.Reader, io.Writer, io.Writer) error
 }
 
 func RunConsole(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer, cfg *config.Config, actions ConsoleActions) int {

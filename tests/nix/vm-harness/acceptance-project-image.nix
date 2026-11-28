@@ -1,6 +1,10 @@
 # Gate C: public CLI project creation and scoped image import against guest Incus.
 # This test is a fixed Nix derivation, never a host Incus or pilot mutation.
-{ self, nixpkgs, system }:
+{
+  self,
+  nixpkgs,
+  system,
+}:
 let
   pkgs = import nixpkgs { inherit system; };
   image = self.packages.${system}.vm-harness-opencode-workload;
@@ -27,7 +31,12 @@ pkgs.testers.runNixOSTest {
       incus.package = pkgs.incus;
     };
     networking.nftables.enable = true;
-    environment.systemPackages = [ pkgs.incus pkgs.jq pkgs.python3 self.packages.${system}.aginctus ];
+    environment.systemPackages = [
+      pkgs.incus
+      pkgs.jq
+      pkgs.python3
+      self.packages.${system}.aginctus
+    ];
     system.stateVersion = "26.05";
   };
   testScript = ''

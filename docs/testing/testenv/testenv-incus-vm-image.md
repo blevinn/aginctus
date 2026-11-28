@@ -68,6 +68,28 @@ with the third-layer KVM probe.
 The image build and real execution must be validated before treating this
 as a supported managed test path.
 
+## Native joined workload/Herdr lifecycle image
+
+The opt-in `testenv-native-joined-lifecycle-vm-image` output packages the
+existing native accepted-observation and joined lifecycle fixture, including
+the same pinned Go binaries and container image as the standalone
+`vm-harness-native-joined-lifecycle` target. Both wrappers import the same
+test module and assertion script. The direct guest adapter supports the
+existing fixture's bounded Incus service readiness timeout.
+
+```sh
+nix build --no-link --no-update-lock-file .#testenv-native-joined-lifecycle-vm-image
+```
+
+The image has an unenabled fixed `aginctus-testenv-native-joined-lifecycle.service`
+oneshot, a guest-local Incus daemon and no configured outer networking or
+SSH. Its restricted loopback TLS operator has no Incus administrator group.
+No worker acceptance or catalog mapping is added by this packaging step;
+do not use it with the native-instance scenario selector. Building the
+image or passing the standalone fixture does not verify managed execution.
+The next increment will bind this unit to the existing signed worker
+scenario path and verify it in a disposable worker.
+
 ## Nested KVM guest execution probe
 
 The image contains a fixed no-NIC KVM probe at

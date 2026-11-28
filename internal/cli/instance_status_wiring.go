@@ -7,9 +7,9 @@ import (
 	"os/exec"
 	"strings"
 
+	workloadops "github.com/blevinn/aginctus/internal/cli/operations/workload"
 	"github.com/blevinn/aginctus/internal/config"
 	incusscope "github.com/blevinn/aginctus/internal/incus"
-	workloadops "github.com/blevinn/aginctus/internal/cli/operations/workload"
 )
 
 // Legacy all-projects status and exact-project status stay as distinct adapters with independent read scopes.
@@ -25,7 +25,9 @@ var inspectIncusInstances = func(ctx context.Context) ([]byte, error) {
 	}
 	return data, nil
 }
+
 type inspectedInstance = workloadops.InspectedInstance
+
 func findManagedInstance(instances []inspectedInstance, name, resource, role, id string) (string, error) {
 	return workloadops.FindManagedInstance(instances, name, resource, role, id)
 }
@@ -50,6 +52,7 @@ func runActiveWorkloadList(ctx context.Context, args []string, out, stderr io.Wr
 var inspectScopedInstances = func(ctx context.Context, scope incusscope.ProjectScope) ([]byte, error) {
 	return exec.CommandContext(ctx, "incus", scopedInstanceListArgs(scope)...).Output()
 }
+
 func scopedInstanceListArgs(scope incusscope.ProjectScope) []string {
 	return workloadops.ScopedInstanceListArgs(scope)
 }
@@ -65,8 +68,8 @@ func findScopedManagedInstance(instances []inspectedInstance, name, resource, ro
 func scopedStatusActions() workloadops.ScopedStatusActions {
 	return workloadops.ScopedStatusActions{
 		Parse: parseScopedInstanceStatusArgs,
-		Read: readScopedManagedInstances,
-		Find: findScopedManagedInstance,
+		Read:  readScopedManagedInstances,
+		Find:  findScopedManagedInstance,
 	}
 }
 func runScopedHerdrClientStatus(ctx context.Context, args []string, out, stderr io.Writer, cfg *config.Config) int {

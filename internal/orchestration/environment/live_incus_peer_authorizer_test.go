@@ -21,17 +21,20 @@ import (
 
 type testLiveRestrictedTrust struct {
 	*fixtureRestrictedIncusObserver
-	record *api.Certificate
-	err error
-	calls int
+	record   *api.Certificate
+	err      error
+	calls    int
 	revokeAt int
 }
+
 func (r *testLiveRestrictedTrust) GetCertificate(_ string) (*api.Certificate, string, error) {
 	r.calls++
 	if r.revokeAt > 0 && r.calls >= r.revokeAt {
 		return nil, "", errors.New("secret revoked certificate state")
 	}
-	if r.err != nil { return nil, "", r.err }
+	if r.err != nil {
+		return nil, "", r.err
+	}
 	return r.record, "trust-etag", nil
 }
 
@@ -45,17 +48,23 @@ func liveIncusTrustKeyFixture(t *testing.T) (LiveIncusPeerAuthorizer, *testLiveR
 	t.Helper()
 	verifier, observer := restrictedIncusVerifierFixture(t)
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	template := &x509.Certificate{
 		SerialNumber: big.NewInt(42), NotBefore: time.Now().Add(-time.Hour),
-		NotAfter: time.Now().Add(time.Hour),
+		NotAfter:    time.Now().Add(time.Hour),
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-		KeyUsage: x509.KeyUsageDigitalSignature,
+		KeyUsage:    x509.KeyUsageDigitalSignature,
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	peer, err := x509.ParseCertificate(der)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	sum := sha256.Sum256(peer.Raw)
 	fingerprint := hex.EncodeToString(sum[:])
 	registry := &testLiveRestrictedTrust{
@@ -63,7 +72,7 @@ func liveIncusTrustKeyFixture(t *testing.T) (LiveIncusPeerAuthorizer, *testLiveR
 		record: &api.Certificate{
 			CertificatePut: api.CertificatePut{
 				Type: api.CertificateTypeClient, Restricted: true,
-				Projects: []string{"team"},
+				Projects:    []string{"team"},
 				Certificate: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: peer.Raw})),
 			},
 			Fingerprint: fingerprint,
@@ -86,20 +95,32 @@ func TestLiveIncusPeerAuthorizerChecksActualTrustRecord(t *testing.T) {
 }
 
 func TestLiveIncusPeerAuthorizerRefusesRevokedAndForeignCertificates(t *testing.T) {
-	for _, tc := range []struct{
-		name string
+	for _, tc := range []struct {
+		name   string
 		change func(*LiveIncusPeerAuthorizer, *testLiveRestrictedTrust)
 	}{
 		{"unrestricted peer", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.record.Restricted = false }},
 		{"foreign project", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.record.Projects = []string{"foreign"} }},
-		{"multiple projects", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.record.Projects = []string{"team", "foreign"} }},
+		{"multiple projects", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) {
+			r.record.Projects = []string{"team", "foreign"}
+		}},
 		{"forged fingerprint", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.record.Fingerprint = "forged" }},
-		{"wrong certificate", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.record.Certificate = "not a certificate" }},
-		{"wrong type", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.record.Type = api.CertificateTypeServer }},
+		{"wrong certificate", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) {
+			r.record.Certificate = "not a certificate"
+		}},
+		{"wrong type", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) {
+			r.record.Type = api.CertificateTypeServer
+		}},
 		{"revoked trust", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.record = nil }},
-		{"denied trust lookup", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.err = errors.New("private trust store detail") }},
-		{"untrusted server", func(a *LiveIncusPeerAuthorizer, _ *testLiveRestrictedTrust) { a.PinnedServerCertificateSHA256 = "wrong" }},
-		{"administrator socket", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) { r.conn.SocketPath = "/var/lib/incus/unix.socket" }},
+		{"denied trust lookup", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) {
+			r.err = errors.New("private trust store detail")
+		}},
+		{"untrusted server", func(a *LiveIncusPeerAuthorizer, _ *testLiveRestrictedTrust) {
+			a.PinnedServerCertificateSHA256 = "wrong"
+		}},
+		{"administrator socket", func(_ *LiveIncusPeerAuthorizer, r *testLiveRestrictedTrust) {
+			r.conn.SocketPath = "/var/lib/incus/unix.socket"
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			authorizer, registry, peer := liveIncusTrustFixture(t)
@@ -124,7 +145,9 @@ func TestLiveIncusPeerRevocationBetweenHandlerChecksDeniesPayload(t *testing.T) 
 	verifier.binding = candidate.Environment.Binding
 	model.Catalog.Source.(*testEnrollmentSource).descriptors = []Descriptor{candidate.Environment}
 	rev, err := BuildAcceptedRevision(nil, nil, candidate)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	source.revision, source.candidate = &rev, &candidate
 	handler := AuthenticatedAcceptedReadHandler{
 		Authorizer: authorizer, Catalog: model.Catalog, Source: source,

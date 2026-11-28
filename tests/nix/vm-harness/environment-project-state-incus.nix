@@ -52,6 +52,11 @@ pkgs.testers.runNixOSTest {
   name = "aginctus-environment-project-state-incus";
   nodes.machine = { ... }: {
     system.stateVersion = "26.05";
+    networking.dhcpcd.allowInterfaces = [ "eth0" ];
+    boot.kernel.sysctl = {
+      "net.bridge.bridge-nf-call-iptables" = 0;
+      "net.bridge.bridge-nf-call-ip6tables" = 0;
+    };
     networking.nftables.enable = true;
     networking.firewall.interfaces.state-mgmt.allowedTCPPorts = [ 8443 ];
     networking.firewall.interfaces.gateway-mgmt = {
@@ -91,6 +96,7 @@ pkgs.testers.runNixOSTest {
       pkgs.jq
       pkgs.openssl
       pkgs.curl
+      pkgs.strace
     ];
   };
 
@@ -371,6 +377,16 @@ pkgs.testers.runNixOSTest {
             assert len(provisioned["result"]["native"]["effects"]) == 7
             repeated = json.loads(machine.succeed(command + "provision" + args, timeout=120))
             assert not repeated["result"]["native"]["effects"]
+            machine.succeed(command + "stage-runtime" + args, timeout=180)
+            # Close public DNS/HTTPS egress for the whole disposable VM after
+            # staging. Trace network destinations in the installed command
+            # process tree with string payloads suppressed.
+            machine.succeed("nft add table inet gateway_offline")
+            for chain in ("output", "forward"):
+                machine.succeed(f"nft 'add chain inet gateway_offline {chain} {{ type filter hook {chain} priority -10; policy accept; }}'")
+                for protocol, ports in (("tcp", "{ 53, 443 }"), ("udp", "53")):
+                    machine.succeed(f"nft 'add rule inet gateway_offline {chain} oifname eth0 {protocol} dport {ports} counter reject'")
+            command = f"strace -f -qq -s 0 -e trace=connect,sendto -A -o {private}/gateway-connect.trace " + command
             machine.succeed(f"incus list {gateway_scope} --format json | jq -e 'length == 2 and all(.[]; .status == \"Stopped\")'")
             machine.succeed(f"incus storage volume get default {volume} user.aginctus.environment-id {gateway_scope} | grep -Fx {gateway_env}")
             machine.fail(f"incus storage volume show default {volume} --project ${project}")
@@ -465,6 +481,10 @@ pkgs.testers.runNixOSTest {
             assert republished["receipt"]["verified"]
             assert json.loads(machine.succeed(command + "start" + args, timeout=320))["result"]["ready"] == [pg, llm]
             assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
+            # The installed commands have no reason to resolve or connect to
+            # any registry. The daemon and guest processes are not covered by
+            # this process trace; their external access is separately blocked.
+            machine.fail(f"grep -E 'sin6?_port=htons\\((53|443)\\)' {private}/gateway-connect.trace")
         observed = json.loads(machine.succeed(preview))
         assert observed["revision"] == revisions[1] and observed["physical"] == {**binding, "project": gateway_project}
         assert observed["databasePresent"] and not observed["writerPin"] and observed["runtime"] == "gated"
@@ -648,6 +668,42 @@ pkgs.testers.runNixOSTest {
         assert any(item["id"] == gw_id for item in gw_list), f"gateway operation missing: {gw_list}"
         assert json.loads(machine.succeed(state_command(1, "member", gw_select + " " + gw_id)))["operations"][0]["id"] == gw_id
         machine.fail(state_command(1, "member", gw_select + " " + gw_id + " --recover"))
+        # Restore Herdr grants after the separate gateway-inspection checks.
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        instance_at = machine.succeed("incus list fixture-herdr --project ${project} --format json | jq -er '.[0].created_at'").strip()
+        volume_at = machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{state_volume}?project=${project}' | jq -er '.created_at'").strip()
+        machine.succeed("incus exec fixture-herdr --project ${project} -- sh -c 'printf retained-marker >/var/lib/aginctus/state/system/wave2-marker'")
+        pins = f" --instance-created-at {shlex.quote(instance_at)} --herdr-state-created-at {shlex.quote(volume_at)}"
+        stop = "reconcile " + select + " --operation stop" + pins
+        remove = "reconcile " + select + " --operation remove --discard-herdr-root" + pins
+        machine.fail(state_command(0, "promoter", stop))
+        machine.fail(state_command(0, "promoter", remove))
+        stop_grant = {**ops[0], "operation": "herdr-stop"}
+        remove_grant = {**ops[0], "operation": "herdr-remove"}
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [remove_grant]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        machine.fail(state_command(0, "promoter", remove))  # Running root cannot be removed.
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [stop_grant]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(instance_at), "2000-01-01T00:00:00Z")))
+        machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(volume_at), "2000-01-01T00:00:00Z")))
+        machine.fail(state_command(0, "promoter", remove))
+        stopped_herdr = json.loads(machine.succeed(state_command(0, "promoter", stop), timeout=90))
+        assert [effect["effect"]["action"] for effect in stopped_herdr["result"]["native"]["effects"]] == ["stop"]
+        assert not json.loads(machine.succeed(state_command(0, "promoter", stop)))["result"]["native"]["effects"]
+        machine.fail(state_command(0, "promoter", remove))
+        save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [remove_grant]})
+        machine.succeed(f"incus file push {herdr_policy} {target}")
+        machine.fail(state_command(0, "promoter", remove.replace(" --discard-herdr-root", "")))
+        removed_herdr = json.loads(machine.succeed(state_command(0, "promoter", remove), timeout=90))
+        assert [effect["effect"]["action"] for effect in removed_herdr["result"]["native"]["effects"]] == ["delete"]
+        machine.fail("incus info fixture-herdr --project ${project}")
+        assert machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{state_volume}?project=${project}' | jq -er '.created_at'").strip() == volume_at
+        reinstated = json.loads(machine.succeed(state_command(0, "promoter", "reconcile " + select), timeout=90))
+        assert [effect["effect"]["action"] for effect in reinstated["result"]["native"]["effects"]] == ["create", "start"]
+        assert machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{state_volume}?project=${project}' | jq -er '.created_at'").strip() == volume_at
+        assert machine.succeed("incus exec fixture-herdr --project ${project} -- cat /var/lib/aginctus/state/system/wave2-marker").strip() == "retained-marker"
 
     def digests():
         paths = ["${mount}/authority.json"]

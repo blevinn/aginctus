@@ -16,11 +16,11 @@ import (
 )
 
 type fakeIncusClient struct {
-	version      string
-	err          error
-	httpsAddress string
-	httpsMissing bool
-	httpsSetCalls int
+	version         string
+	err             error
+	httpsAddress    string
+	httpsMissing    bool
+	httpsSetCalls   int
 	httpsSetAddress string
 }
 

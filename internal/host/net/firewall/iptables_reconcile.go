@@ -10,8 +10,8 @@ import (
 // rendering or an ambient privilege escalation path.
 type IptablesNftReconcileActions struct {
 	EffectiveUID func() int
-	Command func(context.Context, string, string, ...string) (string, error)
-	Discover func(context.Context) (Policy, error)
+	Command      func(context.Context, string, string, ...string) (string, error)
+	Discover     func(context.Context) (Policy, error)
 }
 
 // ReconcileOwnedIptablesNft requires the NixOS parent hook and owned child
@@ -37,9 +37,13 @@ func ReconcileOwnedIptablesNft(ctx context.Context, actions IptablesNftReconcile
 	}
 	policy, discoveryErr := actions.Discover(ctx)
 	var approved *Policy
-	if discoveryErr == nil { approved = &policy }
+	if discoveryErr == nil {
+		approved = &policy
+	}
 	transaction, err := Render(approved)
-	if err != nil { return "", fmt.Errorf("invalid firewall policy") }
+	if err != nil {
+		return "", fmt.Errorf("invalid firewall policy")
+	}
 	if _, err := actions.Command(ctx, transaction, "iptables-restore", "-w", "--noflush"); err != nil {
 		return "", fmt.Errorf("aginctus INPUT transaction failed; no unrelated rules were modified")
 	}

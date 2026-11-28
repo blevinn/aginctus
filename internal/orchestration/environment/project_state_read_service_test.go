@@ -12,11 +12,11 @@ import (
 func projectReadServiceConfigFixture() ProjectStateReadServiceConfig {
 	return ProjectStateReadServiceConfig{
 		APIVersion: ProjectStateReadServiceConfigVersion,
-		Project: "team", ListenAddress: "127.0.0.1:9443",
-		MountPath: "/srv/aginctus-state",
-		OperatorConfigFile: "/run/aginctus/private-operator.json",
-		ServiceCertificatePEM: "server PEM",
-		ServicePrivateKeyPEM: "server key",
+		Project:    "team", ListenAddress: "127.0.0.1:9443",
+		MountPath:                    "/srv/aginctus-state",
+		OperatorConfigFile:           "/run/aginctus/private-operator.json",
+		ServiceCertificatePEM:        "server PEM",
+		ServicePrivateKeyPEM:         "server key",
 		TrustedClientCertificatesPEM: "approved client PEM",
 	}
 }
@@ -24,26 +24,36 @@ func projectReadServiceConfigFixture() ProjectStateReadServiceConfig {
 func writeProjectServiceConfig(t *testing.T, data []byte, mode os.FileMode) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "service.json")
-	if err := os.WriteFile(path, data, mode); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, data, mode); err != nil {
+		t.Fatal(err)
+	}
 	return path
 }
 
 func TestProjectStateServiceConfigIsPrivateStrictAndExplicit(t *testing.T) {
 	value := projectReadServiceConfigFixture()
 	raw, err := json.Marshal(value)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := writeProjectServiceConfig(t, raw, 0o600)
 	got, err := ReadProjectStateReadServiceConfig(path)
 	if err != nil || got != value {
 		t.Fatalf("read service config=%+v err=%v", got, err)
 	}
-	if err := os.Chmod(path, 0o644); err != nil { t.Fatal(err) }
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if got, err := ReadProjectStateReadServiceConfig(path); err == nil || got.ServicePrivateKeyPEM != "" {
 		t.Fatalf("world-readable service TLS key accepted: %+v %v", got, err)
 	}
-	if err := os.Chmod(path, 0o600); err != nil { t.Fatal(err) }
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	link := filepath.Join(t.TempDir(), "service-link")
-	if err := os.Symlink(path, link); err != nil { t.Fatal(err) }
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := ReadProjectStateReadServiceConfig(link); err == nil {
 		t.Fatal("service config symlink accepted")
 	}

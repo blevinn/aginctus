@@ -12,7 +12,7 @@ func addImageCommands(root *cobra.Command, stdout, stderr io.Writer,
 	load func() (*config.Config, error), status *int,
 ) {
 	imagescmd.Register(root, stdout, stderr, load, status, imagescmd.Handlers{
-		Legacy: runImages,
+		Legacy:     runImages,
 		Configured: runConfiguredImages,
 	})
 }

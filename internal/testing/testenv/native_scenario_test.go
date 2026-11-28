@@ -8,7 +8,7 @@ func TestNativeScenarioStateStrict(t *testing.T) {
 	if err != nil || state.active != "active" || state.status != "0" {
 		t.Fatalf("state: %+v %v", state, err)
 	}
-	for _, bad := range []string{"", good+"ActiveState=failed\n", good+"Extra=field\n", good[:len(good)-17], "LoadState=not-found\n" + good} {
+	for _, bad := range []string{"", good + "ActiveState=failed\n", good + "Extra=field\n", good[:len(good)-17], "LoadState=not-found\n" + good} {
 		if _, err := parseNativeScenarioState(bad); err == nil {
 			t.Errorf("malformed state accepted")
 		}

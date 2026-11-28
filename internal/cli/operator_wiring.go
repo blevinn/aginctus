@@ -50,9 +50,9 @@ var inspectOperatorIncus = func(ctx context.Context, args ...string) ([]byte, er
 
 func runOperatorPreflight(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return operatorops.Preflight(ctx, args, stdout, stderr, operatorops.PreflightActions{
-		Read: readOperatorAPI,
+		Read:     readOperatorAPI,
 		Identity: inspectOperatorIdentity,
-		Inspect: inspectOperatorIncus,
+		Inspect:  inspectOperatorIncus,
 		Confinement: func(ctx context.Context, project string) operatorops.ProjectConfinementEvidence {
 			return inspectProjectConfinement(ctx, project)
 		},
@@ -63,11 +63,11 @@ func runOperatorPreflight(ctx context.Context, args []string, stdout, stderr io.
 type projectConfinementEvidence = operatorops.ProjectConfinementEvidence
 
 const (
-	projectConfinementUnknown projectConfinementEvidence = operatorops.ProjectConfinementUnknown
+	projectConfinementUnknown      projectConfinementEvidence = operatorops.ProjectConfinementUnknown
 	projectConfinementUnrestricted projectConfinementEvidence = operatorops.ProjectConfinementUnrestricted
-	projectConfinementShared projectConfinementEvidence = operatorops.ProjectConfinementShared
-	projectConfinementNetwork projectConfinementEvidence = operatorops.ProjectConfinementNetwork
-	projectConfinementCandidate projectConfinementEvidence = operatorops.ProjectConfinementCandidate
+	projectConfinementShared       projectConfinementEvidence = operatorops.ProjectConfinementShared
+	projectConfinementNetwork      projectConfinementEvidence = operatorops.ProjectConfinementNetwork
+	projectConfinementCandidate    projectConfinementEvidence = operatorops.ProjectConfinementCandidate
 )
 
 func classifyProjectConfinement(data json.RawMessage, expectedProject string) projectConfinementEvidence {
@@ -151,16 +151,17 @@ func runOperatorProjectPlanWithQuery(ctx context.Context, args []string, stdout,
 }
 
 const operatorSystemStateRoot = operatorops.SystemStateRoot
+
 var operatorGatewayID = operatorops.GatewayIDPattern
 
 type gatewayStateEvidence = operatorops.GatewayStateEvidence
 
 const (
-	gatewayStateAbsent gatewayStateEvidence = operatorops.GatewayStateAbsent
-	gatewayStatePresent gatewayStateEvidence = operatorops.GatewayStatePresent
+	gatewayStateAbsent     gatewayStateEvidence = operatorops.GatewayStateAbsent
+	gatewayStatePresent    gatewayStateEvidence = operatorops.GatewayStatePresent
 	gatewayStateIncomplete gatewayStateEvidence = operatorops.GatewayStateIncomplete
 	gatewayStateUnverified gatewayStateEvidence = operatorops.GatewayStateUnverified
-	gatewayStateUnsafe gatewayStateEvidence = operatorops.GatewayStateUnsafe
+	gatewayStateUnsafe     gatewayStateEvidence = operatorops.GatewayStateUnsafe
 )
 
 func inspectGatewayState(root, gatewayID string, expectedUID uint32) gatewayStateEvidence {
@@ -193,12 +194,12 @@ var inspectOperatorUnit = func(ctx context.Context, manager, unit string) ([]byt
 		"--property=UnitFileState", unit).Output()
 }
 
-
 type unitEvidence = operatorops.UnitEvidence
+
 const (
-	unitAbsent unitEvidence = operatorops.UnitAbsent
+	unitAbsent  unitEvidence = operatorops.UnitAbsent
 	unitPresent unitEvidence = operatorops.UnitPresent
-	unitActive unitEvidence = operatorops.UnitActive
+	unitActive  unitEvidence = operatorops.UnitActive
 	unitUnknown unitEvidence = operatorops.UnitUnknown
 )
 

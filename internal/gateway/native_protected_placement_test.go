@@ -6,9 +6,9 @@ import (
 
 func TestProtectedGatewayAllowlistExact(t *testing.T) {
 	for _, tc := range []struct {
-		raw string
+		raw  string
 		want []string
-		ok bool
+		ok   bool
 	}{
 		{"pool", []string{"pool", "pool"}, true},
 		{"egress, mgmt", []string{"mgmt", "egress"}, true},

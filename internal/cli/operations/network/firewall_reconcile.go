@@ -55,7 +55,7 @@ func Reconcile(ctx context.Context, stdout, stderr io.Writer, cfg *config.Config
 	}
 	iface, err := firewall.ReconcileOwnedIptablesNft(ctx, firewall.IptablesNftReconcileActions{
 		EffectiveUID: actions.EffectiveUID,
-		Command: actions.Command,
+		Command:      actions.Command,
 		Discover: func(ctx context.Context) (firewall.Policy, error) {
 			return actions.Discover(ctx, cfg)
 		},
@@ -86,7 +86,7 @@ func ReconcileFirewalld(ctx context.Context, stdout, stderr io.Writer, cfg *conf
 	}
 	result, err := firewall.ReconcileOwnedFirewalld(ctx, zone, firewall.FirewalldReconcileActions{
 		EffectiveUID: actions.EffectiveUID,
-		Command: actions.Command,
+		Command:      actions.Command,
 		Discover: func(ctx context.Context) (firewall.Policy, error) {
 			return actions.Discover(ctx, cfg)
 		},
@@ -105,7 +105,9 @@ func ReconcileFirewalld(ctx context.Context, stdout, stderr io.Writer, cfg *conf
 
 // Existing CLI callers retain these adapters while their tests migrate.
 func ContainsWord(words, target string) bool { return firewall.ContainsWord(words, target) }
-func SameRichRules(current string, expected []string) bool { return firewall.SameRichRules(current, expected) }
+func SameRichRules(current string, expected []string) bool {
+	return firewall.SameRichRules(current, expected)
+}
 func HasFirewalldDropTarget(details string) bool { return firewall.HasFirewalldDropTarget(details) }
 
 // reconcileNixosNft updates only the child chain predeclared by the NixOS
@@ -115,7 +117,7 @@ func HasFirewalldDropTarget(details string) bool { return firewall.HasFirewalldD
 func ReconcileNixosNft(ctx context.Context, stdout, stderr io.Writer, cfg *config.Config, actions FirewallActions) int {
 	iface, err := firewall.ReconcileOwnedNixosNft(ctx, firewall.NixosNftReconcileActions{
 		EffectiveUID: actions.EffectiveUID,
-		Command: actions.Command,
+		Command:      actions.Command,
 		Discover: func(ctx context.Context) (firewall.Policy, error) {
 			return actions.Discover(ctx, cfg)
 		},

@@ -40,7 +40,10 @@ func TestCatalogClientReaderFailsClosedWithoutAuthority(t *testing.T) {
 	verifier := &testProjectVerifier{binding: binding}
 	source := &testEnrollmentSource{descriptors: []Descriptor{testDescriptor(firstID)}}
 	reader := CatalogClientReader{Catalog: Catalog{Verifier: verifier, Source: source}}
-	for _, tc := range []struct{ name string; project string }{
+	for _, tc := range []struct {
+		name    string
+		project string
+	}{
 		{"missing project", ""}, {"foreign project", "foreign"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -9,33 +9,33 @@ import (
 
 func TestCobraNestedHelpReflectsLeafFlagScope(t *testing.T) {
 	for _, tc := range []struct {
-		args []string
-		required []string
+		args      []string
+		required  []string
 		forbidden []string
 	}{
 		{
-			args: []string{"gateway", "egress", "dhcp", "apply", "--help"},
-			required: []string{"--ranges", "--confirm-bridge-only"},
+			args:      []string{"gateway", "egress", "dhcp", "apply", "--help"},
+			required:  []string{"--ranges", "--confirm-bridge-only"},
 			forbidden: []string{"--confirm-stopped-instance", "--uplink-zone"},
 		},
 		{
-			args: []string{"gateway", "egress", "reconcile", "--help"},
-			required: []string{"--dry-run", "--confirm-stopped-instance"},
+			args:      []string{"gateway", "egress", "reconcile", "--help"},
+			required:  []string{"--dry-run", "--confirm-stopped-instance"},
 			forbidden: []string{"--confirm-bridge-only", "--uplink-zone"},
 		},
 		{
-			args: []string{"gateway", "model", "register", "--help"},
-			required: []string{"--provider", "--source", "--dry-run"},
+			args:      []string{"gateway", "model", "register", "--help"},
+			required:  []string{"--provider", "--source", "--dry-run"},
 			forbidden: []string{"--confirm-bridge-only", "--key-file"},
 		},
 		{
-			args: []string{"images", "import-owned", "--help"},
-			required: []string{"--project", "--owner", "--confirm-create"},
+			args:      []string{"images", "import-owned", "--help"},
+			required:  []string{"--project", "--owner", "--confirm-create"},
 			forbidden: []string{"--force", "--confirm-stop"},
 		},
 		{
-			args: []string{"workload", "start", "--help"},
-			required: []string{"--project", "--confirm-start"},
+			args:      []string{"workload", "start", "--help"},
+			required:  []string{"--project", "--confirm-start"},
 			forbidden: []string{"--confirm-stop", "--render"},
 		},
 	} {

@@ -20,25 +20,29 @@ import (
 const ProjectStateReadServiceConfigVersion = "aginctus.dev/project-state-read-service/v1alpha1"
 
 type ProjectStateReadServiceConfig struct {
-	APIVersion string `json:"apiVersion"`
-	Project string `json:"project"`
-	ListenAddress string `json:"listenAddress"`
-	MountPath string `json:"mountPath"`
-	OperatorConfigFile string `json:"operatorConfigFile"`
-	ServiceCertificatePEM string `json:"serviceCertificatePem"`
-	ServicePrivateKeyPEM string `json:"servicePrivateKeyPem"`
+	APIVersion                   string `json:"apiVersion"`
+	Project                      string `json:"project"`
+	ListenAddress                string `json:"listenAddress"`
+	MountPath                    string `json:"mountPath"`
+	OperatorConfigFile           string `json:"operatorConfigFile"`
+	ServiceCertificatePEM        string `json:"serviceCertificatePem"`
+	ServicePrivateKeyPEM         string `json:"servicePrivateKeyPem"`
 	TrustedClientCertificatesPEM string `json:"trustedClientCertificatesPem"`
-	PromotionPolicyFile string `json:"promotionPolicyFile,omitempty"`
-	ExecutionPolicyFile string `json:"executionPolicyFile,omitempty"`
+	PromotionPolicyFile          string `json:"promotionPolicyFile,omitempty"`
+	ExecutionPolicyFile          string `json:"executionPolicyFile,omitempty"`
 }
 
 func ReadProjectStateReadServiceConfig(path string) (ProjectStateReadServiceConfig, error) {
 	deny := func() (ProjectStateReadServiceConfig, error) {
 		return ProjectStateReadServiceConfig{}, errors.New("private project state service configuration unavailable")
 	}
-	if path == "" || !filepath.IsAbs(path) || filepath.Clean(path) != path { return deny() }
+	if path == "" || !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return deny()
+	}
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil { return deny() }
+	if err != nil {
+		return deny()
+	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 ||
@@ -47,16 +51,24 @@ func ReadProjectStateReadServiceConfig(path string) (ProjectStateReadServiceConf
 		return deny()
 	}
 	owner, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || owner.Uid != uint32(os.Geteuid()) { return deny() }
+	if !ok || owner.Uid != uint32(os.Geteuid()) {
+		return deny()
+	}
 	data, err := io.ReadAll(io.LimitReader(file, maxRestrictedOperatorConfigBytes+1))
 	if err != nil || len(data) == 0 || len(data) > maxRestrictedOperatorConfigBytes ||
-		rejectCandidateDuplicateKeys(data) != nil { return deny() }
+		rejectCandidateDuplicateKeys(data) != nil {
+		return deny()
+	}
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(data, &fields) != nil { return deny() }
+	if json.Unmarshal(data, &fields) != nil {
+		return deny()
+	}
 	for _, key := range []string{"promotionPolicyFile", "executionPolicyFile"} {
 		if raw, exists := fields[key]; exists {
 			var path string
-			if json.Unmarshal(raw, &path) != nil || path == "" { return deny() }
+			if json.Unmarshal(raw, &path) != nil || path == "" {
+				return deny()
+			}
 			delete(fields, key)
 		}
 	}
@@ -81,7 +93,9 @@ func ReadProjectStateReadServiceConfig(path string) (ProjectStateReadServiceConf
 
 func validateProjectStateReadListener(address string) error {
 	host, port, err := net.SplitHostPort(address)
-	if err != nil { return errors.New("explicit private IP listener required") }
+	if err != nil {
+		return errors.New("explicit private IP listener required")
+	}
 	ip := net.ParseIP(host)
 	p, err := strconv.Atoi(port)
 	if ip == nil || (!ip.IsLoopback() && !ip.IsPrivate()) ||
@@ -110,15 +124,21 @@ func ServeMountedProjectStateReads(ctx context.Context, c ProjectStateReadServic
 		return deny()
 	}
 	operator, err := ReadRestrictedOperatorReadConfig(c.OperatorConfigFile)
-	if err != nil || operator.Project != c.Project { return deny() }
+	if err != nil || operator.Project != c.Project {
+		return deny()
+	}
 	scoped, err := OpenExplicitRestrictedIncusProject(ctx, operator.Connection())
-	if err != nil { return deny() }
+	if err != nil {
+		return deny()
+	}
 	defer scoped.Disconnect()
 	verifier := RestrictedIncusProjectVerifier{
 		Observer: scoped, PinnedServerCertificateSHA256: operator.TrustedServerSHA256,
 	}
 	volume, err := OpenMountedProjectPublishedSource(ctx, c.MountPath, c.Project, verifier)
-	if err != nil { return deny() }
+	if err != nil {
+		return deny()
+	}
 	authorizer := LiveIncusPeerAuthorizer{
 		Reader: scoped, Project: c.Project,
 		PinnedServerCertificateSHA256: operator.TrustedServerSHA256,
@@ -128,28 +148,36 @@ func ServeMountedProjectStateReads(ctx context.Context, c ProjectStateReadServic
 	// fresh peer-specific authorization check.
 	operatorKeypair, err := tls.X509KeyPair(
 		[]byte(operator.ClientCertificatePEM), []byte(operator.ClientPrivateKeyPEM))
-	if err != nil || len(operatorKeypair.Certificate) == 0 { return deny() }
+	if err != nil || len(operatorKeypair.Certificate) == 0 {
+		return deny()
+	}
 	ownPeer, err := x509.ParseCertificate(operatorKeypair.Certificate[0])
-	if err != nil { return deny() }
-	if _, err := authorizer.AuthorizeProjectPeer(ctx, ownPeer); err != nil { return deny() }
+	if err != nil {
+		return deny()
+	}
+	if _, err := authorizer.AuthorizeProjectPeer(ctx, ownPeer); err != nil {
+		return deny()
+	}
 	serviceKeypair, err := tls.X509KeyPair(
 		[]byte(c.ServiceCertificatePEM), []byte(c.ServicePrivateKeyPEM))
-	if err != nil { return deny() }
+	if err != nil {
+		return deny()
+	}
 	peerRoots := x509.NewCertPool()
 	if !peerRoots.AppendCertsFromPEM([]byte(c.TrustedClientCertificatesPEM)) {
 		return deny()
 	}
 	tlsConfig := &tls.Config{
-		MinVersion: tls.VersionTLS12,
+		MinVersion:   tls.VersionTLS12,
 		Certificates: []tls.Certificate{serviceKeypair},
-		ClientAuth: tls.RequireAndVerifyClientCert,
-		ClientCAs: peerRoots,
+		ClientAuth:   tls.RequireAndVerifyClientCert,
+		ClientCAs:    peerRoots,
 	}
 	catalog := NewRestrictedIncusReadCatalog(scoped, operator.TrustedServerSHA256)
 	var handler http.Handler = AuthenticatedAcceptedReadHandler{
 		Authorizer: authorizer,
-		Catalog: catalog,
-		Source: volume,
+		Catalog:    catalog,
+		Source:     volume,
 	}
 	if c.PromotionPolicyFile != "" {
 		if _, err := readProjectPromotionPolicy(c.PromotionPolicyFile, volume.binding); err != nil {
@@ -185,7 +213,9 @@ func ServeMountedProjectStateReads(ctx context.Context, c ProjectStateReadServic
 	}
 	// A TCP listener is permitted only after all authority checks pass.
 	listener, err := net.Listen("tcp", c.ListenAddress)
-	if err != nil { return errors.New("project state HTTPS listener unavailable") }
+	if err != nil {
+		return errors.New("project state HTTPS listener unavailable")
+	}
 	defer listener.Close()
 	server := &http.Server{
 		Handler: handler, ReadHeaderTimeout: 5 * time.Second,

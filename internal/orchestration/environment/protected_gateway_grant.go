@@ -11,11 +11,11 @@ import (
 // accepted revision. The digest commits to the entire gateway intent (images,
 // networks, pools, version); the physical project is never candidate input.
 type ProtectedGatewayGrant struct {
-	APIVersion string `json:"apiVersion"`
-	ServerID string `json:"serverId"`
-	Project string `json:"project"`
-	EnvironmentID string `json:"environmentId"`
-	RevisionID string `json:"revisionId"`
+	APIVersion       string `json:"apiVersion"`
+	ServerID         string `json:"serverId"`
+	Project          string `json:"project"`
+	EnvironmentID    string `json:"environmentId"`
+	RevisionID       string `json:"revisionId"`
 	ProtectedProject string `json:"protectedProject"`
 }
 

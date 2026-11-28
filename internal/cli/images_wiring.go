@@ -7,8 +7,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/blevinn/aginctus/internal/config"
 	imageops "github.com/blevinn/aginctus/internal/cli/operations/images"
+	"github.com/blevinn/aginctus/internal/config"
 	incusscope "github.com/blevinn/aginctus/internal/incus"
 )
 
@@ -71,8 +71,8 @@ func temporaryImageAlias(name, role, nonce string) string {
 
 func updateLocalImage(ctx context.Context, name, dir string) error {
 	return imageops.UpdateLocalImage(ctx, name, dir, imageops.LegacyUpdateActions{
-		Run: runIncusImage,
-		Artifact: imageArtifact,
+		Run:         runIncusImage,
+		Artifact:    imageArtifact,
 		Fingerprint: imageFingerprint,
 		LocalImages: localImages,
 	})

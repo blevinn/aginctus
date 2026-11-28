@@ -14,10 +14,10 @@ const AcceptedReadWireVersion = "aginctus.dev/project-accepted-read/v1alpha1"
 const maxAcceptedReadWireBytes = maxCandidateBytes + 16<<10
 
 type acceptedReadWireResponse struct {
-	APIVersion string `json:"apiVersion"`
-	EnvironmentID string `json:"environmentId"`
-	Revision *AcceptedRevision `json:"revision"`
-	Candidate json.RawMessage `json:"candidate"`
+	APIVersion    string            `json:"apiVersion"`
+	EnvironmentID string            `json:"environmentId"`
+	Revision      *AcceptedRevision `json:"revision"`
+	Candidate     json.RawMessage   `json:"candidate"`
 }
 
 // ProjectPeerAuthorizer must independently verify the authenticated TLS
@@ -40,8 +40,8 @@ type ProjectPeerAuthorizer interface {
 // by supplying it here.
 type AuthenticatedAcceptedReadHandler struct {
 	Authorizer ProjectPeerAuthorizer
-	Catalog Catalog
-	Source PublishedAcceptedSource
+	Catalog    Catalog
+	Source     PublishedAcceptedSource
 }
 
 func (h AuthenticatedAcceptedReadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -111,7 +111,10 @@ func (h AuthenticatedAcceptedReadHandler) ServeHTTP(w http.ResponseWriter, r *ht
 	}
 	if candidate != nil {
 		response.Candidate, err = candidate.Canonical()
-		if err != nil { deny(http.StatusServiceUnavailable); return }
+		if err != nil {
+			deny(http.StatusServiceUnavailable)
+			return
+		}
 	}
 	data, err := json.Marshal(response)
 	if err != nil || len(data) > maxAcceptedReadWireBytes {

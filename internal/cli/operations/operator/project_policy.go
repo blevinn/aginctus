@@ -15,7 +15,6 @@ type ObservedProject struct {
 	Config map[string]string `json:"config"`
 }
 
-
 // ParseProjectArgs validates an explicitly selected non-default project.
 func ParseProjectArgs(args []string) (incusscope.ProjectScope, error) {
 	project := ""
@@ -29,7 +28,6 @@ func ParseProjectArgs(args []string) (incusscope.ProjectScope, error) {
 	}
 	return incusscope.NewProjectScope(project)
 }
-
 
 // AssessObservedProjects is a read-only, fail-closed policy assessment.
 func AssessObservedProjects(scope incusscope.ProjectScope, raw []byte) (string, error) {

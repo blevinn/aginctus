@@ -23,7 +23,9 @@ func ScopedAliasFingerprint(ctx context.Context, scope incusscope.ProjectScope, 
 	}
 	var inventory []struct {
 		Fingerprint string `json:"fingerprint"`
-		Aliases []struct { Name string `json:"name"` } `json:"aliases"`
+		Aliases     []struct {
+			Name string `json:"name"`
+		} `json:"aliases"`
 	}
 	if err := json.Unmarshal(raw, &inventory); err != nil || inventory == nil {
 		return "", false, fmt.Errorf("invalid scoped image inventory")

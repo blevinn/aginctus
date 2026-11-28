@@ -1,4 +1,4 @@
-"""Direct guest adapter for the fixed native-instance fixture.
+"""Direct guest adapter for fixed native scenario fixtures.
 
 This is a trusted, immutable fixture inside the scenario VM, not a
 sandbox or a command transport for untrusted callers.
@@ -62,11 +62,11 @@ class GuestFixture:
             time.sleep(min(0.25, max(0, deadline - time.monotonic())))
         raise RuntimeError("fixture readiness deadline exceeded")
 
-    def wait_for_unit(self, unit):
+    def wait_for_unit(self, unit, timeout=90):
         # Unit names are fixed by the shared fixture, not user input.
         if unit not in ("incus.service", "user@1000.service"):
             raise RuntimeError("unexpected fixture unit")
-        self.wait_until_succeeds(f"systemctl is-active --quiet {unit}", timeout=90)
+        self.wait_until_succeeds(f"systemctl is-active --quiet {unit}", timeout=timeout)
 
 
 machine = GuestFixture()

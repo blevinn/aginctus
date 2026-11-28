@@ -56,10 +56,10 @@ func TestImageRegistrationRejectsUnsafeSyntaxBeforeCapabilities(t *testing.T) {
 
 func TestImageRegistrationBindsExactArgumentsAndFreshFlags(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		args []string
+		name   string
+		args   []string
 		target string
-		want []string
+		want   []string
 	}{
 		{"legacy list", []string{"images", "list"}, "legacy", []string{"list"}},
 		{"scoped list", []string{"images", "list", "--project", "aginctus"}, "configured", []string{"list", "--project", "aginctus"}},

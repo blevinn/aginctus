@@ -23,35 +23,35 @@ const (
 type Authority string
 
 const (
-	DeveloperCI Authority = "developer_ci"
-	OperatorVM Authority = "operator_owned_disposable_vm"
+	DeveloperCI        Authority = "developer_ci"
+	OperatorVM         Authority = "operator_owned_disposable_vm"
 	InternalExperiment Authority = "internal_feasibility"
 )
 
 type Suite struct {
-	ID string
-	Recipe string
-	Tier Tier
-	Authority Authority
-	TimeoutSeconds int
+	ID               string
+	Recipe           string
+	Tier             Tier
+	Authority        Authority
+	TimeoutSeconds   int
 	EvidenceContract string
 }
 
 // Scenario is a pinned NixOS test. Evidence means the existing v1 VM evidence
 // reader accepts its identity, not that the scenario has been executed.
 type Scenario struct {
-	Name          string
-	Target        string
-	ManagedTarget string
-	Description   string
-	Tier        Tier
-	Surface     Surface
-	Networked   bool
-	Evidence    bool
-	Disabled    bool
-	Authority Authority
+	Name                      string
+	Target                    string
+	ManagedTarget             string
+	Description               string
+	Tier                      Tier
+	Surface                   Surface
+	Networked                 bool
+	Evidence                  bool
+	Disabled                  bool
+	Authority                 Authority
 	RequiresExplicitSelection bool
-	EvidenceContract string
+	EvidenceContract          string
 }
 
 var hermetic = []Suite{

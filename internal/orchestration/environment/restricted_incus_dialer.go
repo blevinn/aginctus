@@ -4,10 +4,10 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"net"
 	"net/url"
-	"encoding/pem"
 	"strings"
 	"time"
 
@@ -20,12 +20,12 @@ import (
 // Supplying PEM strings does not prove client project restriction: the Incus
 // server must enforce it, and the verifier checks negative authorization.
 type ExplicitRestrictedIncusConnection struct {
-	URL string
-	Project string
+	URL                  string
+	Project              string
 	ServerCertificatePEM string
-	TrustedServerSHA256 string
+	TrustedServerSHA256  string
 	ClientCertificatePEM string
-	ClientPrivateKeyPEM string
+	ClientPrivateKeyPEM  string
 }
 
 // OpenExplicitRestrictedIncusProject connects only to an explicitly selected
@@ -38,8 +38,12 @@ type ExplicitRestrictedIncusConnection struct {
 func OpenExplicitRestrictedIncusProject(
 	ctx context.Context, c ExplicitRestrictedIncusConnection,
 ) (incusclient.InstanceServer, error) {
-	if ctx == nil { return nil, errors.New("restricted Incus connection requires context") }
-	if err := ctx.Err(); err != nil { return nil, err }
+	if ctx == nil {
+		return nil, errors.New("restricted Incus connection requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	u, err := url.Parse(c.URL)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
 		u.Fragment != "" || u.RawQuery != "" || (u.Path != "" && u.Path != "/") {
@@ -75,14 +79,16 @@ func OpenExplicitRestrictedIncusProject(
 	// Use the SDK's verified server-certificate option. Do not disable TLS
 	// verification, invent an Incus remote alias, or fall back to Unix sockets.
 	remote, err := incusclient.ConnectIncusWithContext(ctx, strings.TrimSuffix(c.URL, "/"), &incusclient.ConnectionArgs{
-		TLSServerCert: c.ServerCertificatePEM,
-		TLSClientCert: c.ClientCertificatePEM,
-		TLSClientKey: c.ClientPrivateKeyPEM,
-		InsecureSkipVerify: false,
+		TLSServerCert:        c.ServerCertificatePEM,
+		TLSClientCert:        c.ClientCertificatePEM,
+		TLSClientKey:         c.ClientPrivateKeyPEM,
+		InsecureSkipVerify:   false,
 		IdenticalCertificate: false,
-		SkipGetEvents: true,
+		SkipGetEvents:        true,
 	})
-	if err != nil { return nil, errors.New("restricted Incus TLS connection unavailable") }
+	if err != nil {
+		return nil, errors.New("restricted Incus TLS connection unavailable")
+	}
 	scoped := remote.UseProject(c.Project)
 	if _, err := (RestrictedIncusProjectVerifier{
 		Observer: scoped, PinnedServerCertificateSHA256: c.TrustedServerSHA256,

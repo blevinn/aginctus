@@ -7,28 +7,28 @@ import (
 	"net"
 
 	"github.com/blevinn/aginctus/internal/config"
-	"github.com/blevinn/aginctus/internal/host/net/firewall"
 	"github.com/blevinn/aginctus/internal/gateway"
+	"github.com/blevinn/aginctus/internal/host/net/firewall"
 	"github.com/lxc/incus/v7/shared/api"
 )
 
 // EgressActions explicitly supplies identity, scope, read-only route/network
 // observations, and the authorized host command/lease capabilities.
 type EgressActions struct {
-	EffectiveUID func() int
-	Lock func(string) (func(), error)
-	InspectLink func(string, net.IP) error
+	EffectiveUID  func() int
+	Lock          func(string) (func(), error)
+	InspectLink   func(string, net.IP) error
 	EffectiveZone func(context.Context, string) (string, error)
-	ReadIncus func(context.Context, ...string) ([]byte, error)
-	Network func(context.Context, string) (*api.Network, error)
-	Command func(context.Context, string, string, ...string) (string, error)
+	ReadIncus     func(context.Context, ...string) ([]byte, error)
+	Network       func(context.Context, string) (*api.Network, error)
+	Command       func(context.Context, string, string, ...string) (string, error)
 }
 
 func ReconcileEgress(ctx context.Context, stdout, stderr io.Writer, cfg *config.Config, revoke bool, actions EgressActions) int {
 	if err := firewall.ReconcileAuthorizedEgress(ctx, revoke, firewall.AuthorizedEgressActions{
 		EffectiveUID: actions.EffectiveUID,
-		Lock: actions.Lock,
-		Bridge: func() (string, error) { return cfg.String("gateway.egress.network.name") },
+		Lock:         actions.Lock,
+		Bridge:       func() (string, error) { return cfg.String("gateway.egress.network.name") },
 	}, func(ctx context.Context) (firewall.EgressGrant, error) {
 		return DiscoverEgressGrant(ctx, cfg, actions)
 	}); err != nil {
@@ -77,7 +77,7 @@ func DiscoverEgressGrant(ctx context.Context, cfg *config.Config, actions Egress
 	// Never use a guessed physical interface. Routing decides the uplink;
 	// its zone must match the explicit configuration before opening HTTPS.
 	_, blocked, err := firewall.VerifiedEgressRoute(ctx, firewall.EgressRouteActions{
-		Command: actions.Command,
+		Command:       actions.Command,
 		EffectiveZone: actions.EffectiveZone,
 	}, uplink, spec.EgressNetwork, spec.Network, allowTailscaleRouting)
 	if err != nil {
