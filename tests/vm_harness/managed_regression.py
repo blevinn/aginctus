@@ -16,8 +16,9 @@ import tempfile
 from pathlib import Path
 
 if __package__:
-    from . import managed_reports
+    from . import managed_process, managed_reports
 else:
+    import managed_process
     import managed_reports
 
 SUITE = (
@@ -152,9 +153,11 @@ def build(root, env, drv):
         "--option", "substitute", "true", "--max-jobs", "4", "--cores", "8",
         "--print-out-paths", "-L", drv + "^out",
     ]
-    with tempfile.TemporaryFile() as stdout, subprocess.Popen(
-        command, cwd=root, env=env, stdout=stdout, stderr=subprocess.PIPE,
-    ) as process:
+    with tempfile.TemporaryFile() as stdout, managed_process.interrupt_on_term():
+        process = subprocess.Popen(
+            command, cwd=root, env=env, stdout=stdout, stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
         try:
             while line := process.stderr.readline(8192):
                 text = line.decode("utf-8", errors="replace")
@@ -165,8 +168,10 @@ def build(root, env, drv):
             if process.wait():
                 raise ValueError("fixture build failed")
         finally:
-            if process.poll() is None:
-                process.terminate()
+            try:
+                managed_process.stop_client(process)
+            finally:
+                process.stderr.close()
         stdout.seek(0)
         raw_output = stdout.read(4097)
         if len(raw_output) > 4096:
