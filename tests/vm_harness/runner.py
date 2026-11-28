@@ -216,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.scenario is not None:
             parser.error("managed-regression uses a fixed suite, not a scenario argument")
         env = clean_environment(dict(os.environ))
-        return managed_regression.run(ROOT, env, lambda: capture_provenance(env))
+        return managed_regression.run(ROOT, env, lambda: capture_provenance(env), retain=True)
     if args.mode == "managed-test":
         if (
             args.scenario not in managed_regression.MANAGED_SCENARIOS
@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         ):
             parser.error("managed scenario unavailable")
         env = clean_environment(dict(os.environ))
-        return managed_regression.run_scenario(ROOT, env, lambda: capture_provenance(env), args.scenario)
+        return managed_regression.run_scenario(ROOT, env, lambda: capture_provenance(env), args.scenario, retain=True)
     if args.scenario is None:
         parser.error("test and debug require a scenario")
 
