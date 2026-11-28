@@ -22,14 +22,14 @@ var errProtectedGateway = errors.New("protected gateway placement unverified")
 // ProtectedGatewayPreview is a point-in-time administrative observation.
 // It grants neither a writer pin nor credential delivery or runtime authority.
 type ProtectedGatewayPreview struct {
-	Revision environment.AcceptedRevision `json:"revision"`
-	Physical environment.Binding `json:"physical"`
-	Resources NativeGatewayResourceIdentity `json:"resources"`
-	DatabasePresent bool `json:"databasePresent"`
-	Instances []NativeGatewayInstanceObservation `json:"instances"`
-	WriterPin bool `json:"writerPin"`
-	ImageProvenance string `json:"imageProvenance"`
-	Runtime string `json:"runtime"`
+	Revision        environment.AcceptedRevision       `json:"revision"`
+	Physical        environment.Binding                `json:"physical"`
+	Resources       NativeGatewayResourceIdentity      `json:"resources"`
+	DatabasePresent bool                               `json:"databasePresent"`
+	Instances       []NativeGatewayInstanceObservation `json:"instances"`
+	WriterPin       bool                               `json:"writerPin"`
+	ImageProvenance string                             `json:"imageProvenance"`
+	Runtime         string                             `json:"runtime"`
 }
 
 type protectedGatewayReader interface {
@@ -40,9 +40,9 @@ type protectedGatewayReader interface {
 // protectedGatewayPlan retains both scopes without inventing a second accepted
 // revision or an enrollment descriptor for the physical project.
 type protectedGatewayPlan struct {
-	top NativeGatewayTopology
+	top     NativeGatewayTopology
 	devices NativeGatewayDevices
-	pair NativeGatewayInstancePair
+	pair    NativeGatewayInstancePair
 }
 
 func planProtectedGateway(g environment.ProtectedGatewayGrant, r environment.AcceptedRevision, c environment.Candidate) (protectedGatewayPlan, error) {
@@ -50,7 +50,9 @@ func planProtectedGateway(g environment.ProtectedGatewayGrant, r environment.Acc
 		return protectedGatewayPlan{}, errProtectedGateway
 	}
 	spec := c.Gateway
-	ref := func(i environment.GatewayImageSpec) string { return i.Registry + "/" + i.Repository + "@" + i.ManifestDigest }
+	ref := func(i environment.GatewayImageSpec) string {
+		return i.Registry + "/" + i.Repository + "@" + i.ManifestDigest
+	}
 	s := Spec{ID: c.Environment.ID, Project: g.ProtectedProject, Network: spec.ManagementNetwork,
 		EgressNetwork: spec.EgressNetwork, EgressIPv4Address: spec.EgressIPv4, PostgresImage: ref(spec.Postgres), LiteLLMImage: ref(spec.LiteLLM)}
 	top, err := s.NativeTopology()

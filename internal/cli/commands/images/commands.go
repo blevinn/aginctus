@@ -13,7 +13,7 @@ import (
 // fallback. The existing image execution routines retain the ownership,
 // no-adoption, writer-lease and create-only safety checks.
 type Handlers struct {
-	Legacy func(context.Context, []string, io.Writer, io.Writer) int
+	Legacy     func(context.Context, []string, io.Writer, io.Writer) int
 	Configured func(context.Context, []string, io.Writer, io.Writer, *config.Config) int
 }
 

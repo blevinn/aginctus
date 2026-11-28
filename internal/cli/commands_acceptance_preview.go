@@ -18,29 +18,39 @@ func registerAcceptancePreview(
 	format func() (clioutput.Format, error), project, environmentID *string,
 ) {
 	state.AddCommand(&cobra.Command{
-		Use: "plan-accept",
+		Use:   "plan-accept",
 		Short: "Preview accepted-state changes without promoting or deleting resources",
-		Args: cobra.NoArgs,
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			f, err := format()
-			if err != nil { return err }
+			if err != nil {
+				return err
+			}
 			plan, err := service.PlanAcceptance(cmd.Context(), client.PlanAcceptanceRequest{
-				Project:*project, EnvironmentID:*environmentID,
+				Project: *project, EnvironmentID: *environmentID,
 			})
-			if err != nil { return err }
+			if err != nil {
+				return err
+			}
 			switch f {
 			case clioutput.JSON, clioutput.YAML:
 				return clioutput.WriteStructured(out, f, plan)
 			case clioutput.Name:
 				for _, change := range plan.Changes {
-					if _, err := fmt.Fprintln(out, change.Resource); err != nil { return err }
+					if _, err := fmt.Fprintln(out, change.Resource); err != nil {
+						return err
+					}
 				}
 				return nil
 			case clioutput.Table, clioutput.Wide:
 				writer := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-				if _, err := fmt.Fprintln(writer, "RESOURCE\tADVISORY ACTION"); err != nil { return err }
+				if _, err := fmt.Fprintln(writer, "RESOURCE\tADVISORY ACTION"); err != nil {
+					return err
+				}
 				for _, change := range plan.Changes {
-					if _, err := fmt.Fprintf(writer, "%s\t%s\n", change.Resource, change.Action); err != nil { return err }
+					if _, err := fmt.Fprintf(writer, "%s\t%s\n", change.Resource, change.Action); err != nil {
+						return err
+					}
 				}
 				return writer.Flush()
 			default:

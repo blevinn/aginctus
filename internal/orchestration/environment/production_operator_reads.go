@@ -11,12 +11,12 @@ import (
 // installed CLI after independently verifying the restricted Incus TLS
 // project. No raw Incus SDK or local project fixture escapes this composition.
 type ProductionOperatorReadSet struct {
-	Environments client.EnvironmentReader
-	Configured client.ConfiguredStateReader
-	Accepted client.AcceptedStateReader
+	Environments     client.EnvironmentReader
+	Configured       client.ConfiguredStateReader
+	Accepted         client.AcceptedStateReader
 	AcceptedSnapshot *AcceptedReadModel
-	Diff client.ConfiguredAcceptedDiffReader
-	stateSession *RestrictedHTTPSReadSessionFactory
+	Diff             client.ConfiguredAcceptedDiffReader
+	stateSession     *RestrictedHTTPSReadSessionFactory
 	configuredSource ExplicitConfiguredCandidateFile
 }
 
@@ -29,16 +29,24 @@ type ProductionOperatorReadSet struct {
 func OpenProductionOperatorReads(
 	ctx context.Context, privateConfigPath string,
 ) (ProductionOperatorReadSet, func(), error) {
-	if ctx == nil { return ProductionOperatorReadSet{}, nil, errors.New("project read requires context") }
-	if err := ctx.Err(); err != nil { return ProductionOperatorReadSet{}, nil, err }
+	if ctx == nil {
+		return ProductionOperatorReadSet{}, nil, errors.New("project read requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return ProductionOperatorReadSet{}, nil, err
+	}
 	config, err := ReadRestrictedOperatorReadConfig(privateConfigPath)
-	if err != nil { return ProductionOperatorReadSet{}, nil, errors.New("operator read configuration unavailable") }
+	if err != nil {
+		return ProductionOperatorReadSet{}, nil, errors.New("operator read configuration unavailable")
+	}
 	return openProductionOperatorReads(ctx, config)
 }
 
 func openProductionOperatorReads(ctx context.Context, config RestrictedOperatorReadConfig) (ProductionOperatorReadSet, func(), error) {
 	scoped, err := OpenExplicitRestrictedIncusProject(ctx, config.Connection())
-	if err != nil { return ProductionOperatorReadSet{}, nil, errors.New("restricted Incus connection unavailable") }
+	if err != nil {
+		return ProductionOperatorReadSet{}, nil, errors.New("restricted Incus connection unavailable")
+	}
 	catalog := NewRestrictedIncusReadCatalog(scoped, config.TrustedServerSHA256)
 	out := ProductionOperatorReadSet{
 		Environments: CatalogClientReader{Catalog: catalog},
@@ -48,12 +56,12 @@ func openProductionOperatorReads(ctx context.Context, config RestrictedOperatorR
 			Observer: scoped, PinnedServerCertificateSHA256: config.TrustedServerSHA256,
 		}
 		factory := RestrictedHTTPSReadSessionFactory{
-			Endpoint: config.StateServiceEndpoint,
-			ServiceCertificatePEM: config.StateServiceCertificatePEM,
+			Endpoint:                 config.StateServiceEndpoint,
+			ServiceCertificatePEM:    config.StateServiceCertificatePEM,
 			ServiceCertificateSHA256: config.StateServiceSHA256,
-			ClientCertificatePEM: config.ClientCertificatePEM,
-			ClientPrivateKeyPEM: config.ClientPrivateKeyPEM,
-			Verifier: verified,
+			ClientCertificatePEM:     config.ClientCertificatePEM,
+			ClientPrivateKeyPEM:      config.ClientPrivateKeyPEM,
+			Verifier:                 verified,
 		}
 		published := RestrictedPublishedSource{Factory: factory}
 		configured := ExplicitConfiguredCandidateFile{
@@ -71,5 +79,5 @@ func openProductionOperatorReads(ctx context.Context, config RestrictedOperatorR
 		scoped.Disconnect()
 		return ProductionOperatorReadSet{}, nil, err
 	}
-	return out, func(){ scoped.Disconnect() }, nil
+	return out, func() { scoped.Disconnect() }, nil
 }

@@ -48,7 +48,9 @@ func RenderBasic(cmd *cobra.Command, out io.Writer) error {
 			line := "  " + child.Name()
 			if child.Short != "" {
 				padding := 18 - displayColumns(line)
-				if padding < 2 { padding = 2 }
+				if padding < 2 {
+					padding = 2
+				}
 				label := line + strings.Repeat(" ", padding)
 				if displayColumns(label+child.Short) <= BasicHelpWidth {
 					line = label + child.Short
@@ -59,7 +61,9 @@ func RenderBasic(cmd *cobra.Command, out io.Writer) error {
 	} else {
 		var required, optional []string
 		cmd.LocalFlags().VisitAll(func(flag *pflag.Flag) {
-			if flag.Hidden || flag.Name == "help" { return }
+			if flag.Hidden || flag.Name == "help" {
+				return
+			}
 			line := "  --" + flag.Name
 			if flag.Value.Type() != "bool" {
 				line += " " + flag.Value.Type()
@@ -76,10 +80,14 @@ func RenderBasic(cmd *cobra.Command, out io.Writer) error {
 		if len(required)+len(optional) > 0 {
 			add("")
 			add("Options:")
-			for _, line := range required { add(line) }
+			for _, line := range required {
+				add(line)
+			}
 			// Explicitly curated operational flags must either fit or cause
 			// a layout failure. Never silently truncate a curated list.
-			for _, line := range optional { add(line) }
+			for _, line := range optional {
+				add(line)
+			}
 		}
 	}
 	add("")
@@ -100,14 +108,20 @@ func RenderBasic(cmd *cobra.Command, out io.Writer) error {
 }
 
 func wrapWords(line string, width int) []string {
-	if displayColumns(line) <= width { return []string{line} }
+	if displayColumns(line) <= width {
+		return []string{line}
+	}
 	words := strings.Fields(line)
-	if len(words) == 0 { return []string{""} }
+	if len(words) == 0 {
+		return []string{""}
+	}
 	lines := []string{}
 	current := "  "
 	for _, word := range words {
 		next := current
-		if strings.TrimSpace(current) != "" { next += " " }
+		if strings.TrimSpace(current) != "" {
+			next += " "
+		}
 		next += word
 		if displayColumns(next) > width && strings.TrimSpace(current) != "" {
 			lines = append(lines, current)

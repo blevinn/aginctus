@@ -8,7 +8,7 @@ import (
 )
 
 func TestHelpExamplesUsesReadOnlyAuthoredExamples(t *testing.T) {
-	for _, tc := range []struct{
+	for _, tc := range []struct {
 		args []string
 		want string
 	}{

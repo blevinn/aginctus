@@ -18,8 +18,8 @@ type InspectedInstance = workload.InspectedInstance
 
 type ScopedStatusActions struct {
 	Parse func([]string) (string, []string, error)
-	Read func(context.Context, *config.Config, string) (incusscope.ProjectScope, []InspectedInstance, error)
-	Find func([]InspectedInstance, string, string, string, string) (string, error)
+	Read  func(context.Context, *config.Config, string) (incusscope.ProjectScope, []InspectedInstance, error)
+	Find  func([]InspectedInstance, string, string, string, string) (string, error)
 }
 
 func ScopedInstanceListArgs(scope incusscope.ProjectScope) []string {

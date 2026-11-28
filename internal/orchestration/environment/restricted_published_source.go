@@ -27,20 +27,28 @@ type RestrictedPublishedSource struct {
 func (s RestrictedPublishedSource) ReadAccepted(
 	ctx context.Context, enrolled Descriptor,
 ) (*AcceptedRevision, *Candidate, error) {
-	if ctx == nil { return nil,nil,errors.New("published read requires context") }
-	if err := ctx.Err(); err != nil { return nil,nil,err }
+	if ctx == nil {
+		return nil, nil, errors.New("published read requires context")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
 	if s.Factory == nil || enrolled.Validate() != nil {
-		return nil,nil,errors.New("verified enrolled environment and read session required")
+		return nil, nil, errors.New("verified enrolled environment and read session required")
 	}
-	session, err := s.Factory.OpenReadSession(ctx,enrolled)
+	session, err := s.Factory.OpenReadSession(ctx, enrolled)
 	if err != nil || session == nil {
-		if ctx.Err() != nil { return nil,nil,ctx.Err() }
-		return nil,nil,errors.New("restricted project read session unavailable")
+		if ctx.Err() != nil {
+			return nil, nil, ctx.Err()
+		}
+		return nil, nil, errors.New("restricted project read session unavailable")
 	}
-	rev,candidate,err := ReadRestrictedProjectAccepted(ctx,session,enrolled)
+	rev, candidate, err := ReadRestrictedProjectAccepted(ctx, session, enrolled)
 	if err != nil {
-		if ctx.Err() != nil { return nil,nil,ctx.Err() }
-		return nil,nil,errors.New("restricted accepted-state read unavailable")
+		if ctx.Err() != nil {
+			return nil, nil, ctx.Err()
+		}
+		return nil, nil, errors.New("restricted accepted-state read unavailable")
 	}
-	return rev,candidate,nil
+	return rev, candidate, nil
 }

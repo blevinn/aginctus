@@ -11,12 +11,12 @@ import (
 // CreateActions are explicit project-scoped capabilities. Neither an alias
 // nor image metadata grants authorization or permits replacing an image.
 type CreateActions struct {
-	Lease func(incusscope.ProjectScope) (func(), error)
-	Verify func(context.Context, incusscope.ProjectScope) error
-	ReadAlias func(context.Context, incusscope.ProjectScope, string) (string, bool, error)
-	Artifact func(string, string, string) (string, error)
+	Lease       func(incusscope.ProjectScope) (func(), error)
+	Verify      func(context.Context, incusscope.ProjectScope) error
+	ReadAlias   func(context.Context, incusscope.ProjectScope, string) (string, bool, error)
+	Artifact    func(string, string, string) (string, error)
 	Fingerprint func(string, string) (string, error)
-	Import func(context.Context, incusscope.ProjectScope, string, string, string) error
+	Import      func(context.Context, incusscope.ProjectScope, string, string, string) error
 }
 
 // CreateScopedImage holds the cooperative writer lease until the final

@@ -10,8 +10,8 @@ import (
 )
 
 type Handlers struct {
-	Status func(context.Context, []string, io.Writer, io.Writer, *config.Config) int
-	Lifecycle func(context.Context, string, bool, io.Writer, io.Writer, *config.Config) int
+	Status     func(context.Context, []string, io.Writer, io.Writer, *config.Config) int
+	Lifecycle  func(context.Context, string, bool, io.Writer, io.Writer, *config.Config) int
 	Credential func(context.Context, string, io.Writer, io.Writer, *config.Config) int
 }
 

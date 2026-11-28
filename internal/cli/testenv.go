@@ -16,6 +16,6 @@ var serveTestenvMCP = testenv.ServeMCP
 func runTestenv(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return testenvops.Run(ctx, args, os.Stdin, stdout, stderr, testenvops.Actions{
 		Execute: executeTestenvVM,
-		Serve: serveTestenvMCP,
+		Serve:   serveTestenvMCP,
 	})
 }

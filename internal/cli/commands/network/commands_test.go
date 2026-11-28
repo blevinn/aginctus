@@ -34,11 +34,14 @@ func TestNetworkRegistrationRejectsMalformedBeforeCapabilities(t *testing.T) {
 				loaded++
 				return &config.Config{}, nil
 			}, &status, Handlers{
-				Operation: func(context.Context, string, bool, bool, io.Writer, io.Writer, *config.Config) int { called++; return 0 },
-				Status: func(context.Context, io.Writer, io.Writer, *config.Config) int { called++; return 0 },
-				FirewallPolicy: func(context.Context, io.Writer, io.Writer, *config.Config) int { called++; return 0 },
+				Operation: func(context.Context, string, bool, bool, io.Writer, io.Writer, *config.Config) int {
+					called++
+					return 0
+				},
+				Status:            func(context.Context, io.Writer, io.Writer, *config.Config) int { called++; return 0 },
+				FirewallPolicy:    func(context.Context, io.Writer, io.Writer, *config.Config) int { called++; return 0 },
 				FirewallReconcile: func(context.Context, io.Writer, io.Writer, *config.Config) int { called++; return 0 },
-				FirewallEgress: func(context.Context, io.Writer, io.Writer, *config.Config, bool) int { called++; return 0 },
+				FirewallEgress:    func(context.Context, io.Writer, io.Writer, *config.Config, bool) int { called++; return 0 },
 			})
 			if err := root.Execute(); err == nil {
 				t.Fatal("accepted invalid network syntax")
@@ -81,8 +84,8 @@ func TestNetworkRegistrationDispatchesToExactCapability(t *testing.T) {
 				Operation: func(_ context.Context, op string, dry, force bool, _, _ io.Writer, _ *config.Config) int {
 					return record(fmt.Sprintf("operation:%s:%t:%t", op, dry, force))
 				},
-				Status: func(context.Context, io.Writer, io.Writer, *config.Config) int { return record("status") },
-				FirewallPolicy: func(context.Context, io.Writer, io.Writer, *config.Config) int { return record("firewall-policy") },
+				Status:            func(context.Context, io.Writer, io.Writer, *config.Config) int { return record("status") },
+				FirewallPolicy:    func(context.Context, io.Writer, io.Writer, *config.Config) int { return record("firewall-policy") },
 				FirewallReconcile: func(context.Context, io.Writer, io.Writer, *config.Config) int { return record("firewall-reconcile") },
 				FirewallEgress: func(_ context.Context, _, _ io.Writer, _ *config.Config, revoke bool) int {
 					return record(fmt.Sprintf("firewall-egress:%t", revoke))

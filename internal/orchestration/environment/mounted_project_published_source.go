@@ -20,10 +20,10 @@ import (
 // exact project ownership, exclusive attachment and mount confinement.
 // Never use this with an operator's home directory or the fixture socket.
 type MountedProjectPublishedSource struct {
-	store *LocalProjectStateStore
-	root string
-	binding Binding
-	verifier BindingVerifier
+	store      *LocalProjectStateStore
+	root       string
+	binding    Binding
+	verifier   BindingVerifier
 	checkMount func(string) error
 }
 
@@ -41,15 +41,21 @@ func checkProjectStateMountpoint(root string) error {
 		return errors.New("project state mountpoint redirects through a symlink")
 	}
 	mounts, err := os.Open("/proc/self/mountinfo")
-	if err != nil { return errors.New("kernel mount information unavailable") }
+	if err != nil {
+		return errors.New("kernel mount information unavailable")
+	}
 	defer mounts.Close()
 	scanner := bufio.NewScanner(mounts)
 	scanner.Buffer(make([]byte, 4096), 1<<20)
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) > 6 && fields[4] == root { return nil }
+		if len(fields) > 6 && fields[4] == root {
+			return nil
+		}
 	}
-	if scanner.Err() != nil { return errors.New("kernel mount information unavailable") }
+	if scanner.Err() != nil {
+		return errors.New("kernel mount information unavailable")
+	}
 	return errors.New("project state root is not a dedicated mountpoint")
 }
 
@@ -67,12 +73,20 @@ func OpenMountedProjectPublishedSource(
 		return fail()
 	}
 	binding, err := verifier.VerifyProject(ctx, project)
-	if err != nil || binding.Project != project || binding.ServerID == "" { return fail() }
-	if checkProjectStateMountpoint(root) != nil { return fail() }
+	if err != nil || binding.Project != project || binding.ServerID == "" {
+		return fail()
+	}
+	if checkProjectStateMountpoint(root) != nil {
+		return fail()
+	}
 	store, err := OpenLocalProjectStateStore(root, binding)
-	if err != nil { return fail() }
+	if err != nil {
+		return fail()
+	}
 	again, err := verifier.VerifyProject(ctx, project)
-	if err != nil || again != binding || ctx.Err() != nil { return fail() }
+	if err != nil || again != binding || ctx.Err() != nil {
+		return fail()
+	}
 	return &MountedProjectPublishedSource{
 		store: store, root: root, binding: binding,
 		verifier: verifier, checkMount: checkProjectStateMountpoint,
@@ -90,15 +104,27 @@ func (s *MountedProjectPublishedSource) ReadAccepted(
 		enrolled.Validate() != nil || enrolled.Binding != s.binding {
 		return deny()
 	}
-	if s.checkMount(s.root) != nil { return deny() }
+	if s.checkMount(s.root) != nil {
+		return deny()
+	}
 	binding, err := s.verifier.VerifyProject(ctx, s.binding.Project)
-	if err != nil || binding != s.binding || ctx.Err() != nil { return deny() }
+	if err != nil || binding != s.binding || ctx.Err() != nil {
+		return deny()
+	}
 	rev, candidate, err := s.store.ReadLocalAccepted(ctx, enrolled)
-	if err != nil || (rev == nil) != (candidate == nil) { return deny() }
+	if err != nil || (rev == nil) != (candidate == nil) {
+		return deny()
+	}
 	if rev != nil && (rev.ValidateAgainst(*candidate) != nil ||
-		!candidate.Environment.SameEnvironment(enrolled)) { return deny() }
-	if s.checkMount(s.root) != nil { return deny() }
+		!candidate.Environment.SameEnvironment(enrolled)) {
+		return deny()
+	}
+	if s.checkMount(s.root) != nil {
+		return deny()
+	}
 	after, err := s.verifier.VerifyProject(ctx, s.binding.Project)
-	if err != nil || after != s.binding || ctx.Err() != nil { return deny() }
+	if err != nil || after != s.binding || ctx.Err() != nil {
+		return deny()
+	}
 	return rev, candidate, nil
 }

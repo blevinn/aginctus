@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/blevinn/aginctus/internal/config"
 	networkops "github.com/blevinn/aginctus/internal/cli/operations/network"
+	"github.com/blevinn/aginctus/internal/config"
 	"github.com/blevinn/aginctus/internal/host/net/firewall"
 	"github.com/lxc/incus/v7/shared/api"
 )

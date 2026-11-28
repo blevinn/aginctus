@@ -22,14 +22,14 @@ var ErrAcceptedConflict = errors.New("environment accepted revision conflict")
 // authenticated Incus project. It does not prove a project principal, grant
 // state promotion, or authorize a native workload mutation.
 type AcceptedRevision struct {
-	APIVersion     string `json:"apiVersion"`
-	EnvironmentID  string `json:"environmentId"`
-	ServerID       string `json:"serverId"`
-	Project        string `json:"project"`
-	Generation     uint64 `json:"generation"`
-	ParentID       string `json:"parentId"`
+	APIVersion      string `json:"apiVersion"`
+	EnvironmentID   string `json:"environmentId"`
+	ServerID        string `json:"serverId"`
+	Project         string `json:"project"`
+	Generation      uint64 `json:"generation"`
+	ParentID        string `json:"parentId"`
 	CandidateDigest string `json:"candidateDigest"`
-	ID             string `json:"id"`
+	ID              string `json:"id"`
 }
 
 type acceptedRevisionIdentity struct {
@@ -136,11 +136,11 @@ func BuildAcceptedRevision(
 		return AcceptedRevision{}, errors.New("accepted revision and prior candidate must be supplied together")
 	}
 	next := AcceptedRevision{
-		APIVersion: AcceptedRevisionAPIVersion,
+		APIVersion:    AcceptedRevisionAPIVersion,
 		EnvironmentID: candidate.Environment.ID,
-		ServerID: candidate.Environment.Binding.ServerID,
-		Project: candidate.Environment.Binding.Project,
-		Generation: 1,
+		ServerID:      candidate.Environment.Binding.ServerID,
+		Project:       candidate.Environment.Binding.Project,
+		Generation:    1,
 	}
 	sum := sha256.Sum256(canonical)
 	next.CandidateDigest = hex.EncodeToString(sum[:])

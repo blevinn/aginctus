@@ -10,9 +10,9 @@ import (
 	"os/exec"
 	"strings"
 
+	herdrops "github.com/blevinn/aginctus/internal/cli/operations/herdr"
 	"github.com/blevinn/aginctus/internal/config"
 	"github.com/blevinn/aginctus/internal/herdrclient"
-	herdrops "github.com/blevinn/aginctus/internal/cli/operations/herdr"
 )
 
 // Herdr command composition: guest transport remains in the CLI boundary.
@@ -51,10 +51,14 @@ var herdrAuthorizationGuestExec = func(ctx context.Context, instance string, std
 	}
 }
 
-
 var managedClientPublicKeyPattern = herdrops.ManagedClientPublicKeyPattern
-func parseHerdrPublicIdentity(output string) (string, error) { return herdrops.ParsePublicIdentity(output) }
-func verifyManagedAuthorization(publicKey, installed string) error { return herdrops.VerifyManagedAuthorization(publicKey, installed) }
+
+func parseHerdrPublicIdentity(output string) (string, error) {
+	return herdrops.ParsePublicIdentity(output)
+}
+func verifyManagedAuthorization(publicKey, installed string) error {
+	return herdrops.VerifyManagedAuthorization(publicKey, installed)
+}
 
 func requireRunningOwnedInstance(instances []inspectedInstance, name, resource, role, id string) error {
 	status, err := findManagedInstance(instances, name, resource, role, id)
@@ -67,7 +71,6 @@ func requireRunningOwnedInstance(instances []inspectedInstance, name, resource, 
 	return nil
 }
 
-
 // Preserve the CLI-local ownership test seam; the application operation must
 // validate both running, managed instances before using any guest helper.
 func verifyHerdrRunningPair(ctx context.Context, clientName, targetName, targetID string) error {
@@ -75,17 +78,19 @@ func verifyHerdrRunningPair(ctx context.Context, clientName, targetName, targetI
 	if err != nil {
 		return fmt.Errorf("inspect Incus ownership: %w", err)
 	}
-	if err := requireRunningOwnedInstance(instances, clientName, "infrastructure", "herdr-client", ""); err != nil { return err }
+	if err := requireRunningOwnedInstance(instances, clientName, "infrastructure", "herdr-client", ""); err != nil {
+		return err
+	}
 	return requireRunningOwnedInstance(instances, targetName, "workload", "agent-workload", targetID)
 }
 
 func herdrActions() herdrops.Actions {
 	return herdrops.Actions{
-		AuthorizeExec: herdrAuthorizationGuestExec,
-		TrustExec: herdrHostTrustGuestExec,
-		MachineExec: herdrMachineGuestExec,
+		AuthorizeExec:    herdrAuthorizationGuestExec,
+		TrustExec:        herdrHostTrustGuestExec,
+		MachineExec:      herdrMachineGuestExec,
 		CheckRunningPair: verifyHerdrRunningPair,
-		PinHost: pinHerdrHost,
+		PinHost:          pinHerdrHost,
 	}
 }
 
@@ -122,8 +127,8 @@ var launchHerdrConsole = func(ctx context.Context, instance string, stdin io.Rea
 func runHerdrConsole(ctx context.Context, args []string, out, stderr io.Writer, cfg *config.Config) int {
 	return herdrops.RunConsole(ctx, args, os.Stdin, out, stderr, cfg, herdrops.ConsoleActions{
 		Inspect: statusInstances,
-		Find: findManagedInstance,
-		Launch: launchHerdrConsole,
+		Find:    findManagedInstance,
+		Launch:  launchHerdrConsole,
 	})
 }
 
@@ -160,7 +165,7 @@ var transitionHerdrClient = func(ctx context.Context, spec herdrclient.Spec, act
 var herdrHostTrustGuestExec = herdrAuthorizationGuestExec
 var managedSSHHostAlias = herdrops.ManagedSSHHostAlias
 
-func parseWorkloadHostKey(raw string) (string, error) { return herdrops.ParseWorkloadHostKey(raw) }
+func parseWorkloadHostKey(raw string) (string, error)   { return herdrops.ParseWorkloadHostKey(raw) }
 func parseManagementAddress(raw string) (string, error) { return herdrops.ParseManagementAddress(raw) }
 func pinHerdrHost(ctx context.Context, cfg *config.Config, id string) error {
 	return herdrops.PinHost(ctx, cfg, id, herdrActions())
@@ -174,6 +179,7 @@ func runHerdrPinHost(ctx context.Context, args []string, stdout, stderr io.Write
 var herdrMachineGuestExec = herdrAuthorizationGuestExec
 
 type savedHerdrMachine = herdrops.SavedHerdrMachine
+
 func parseSavedHerdrMachines(raw string) ([]savedHerdrMachine, error) {
 	return herdrops.ParseSavedMachines(raw)
 }

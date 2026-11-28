@@ -12,13 +12,13 @@ import (
 // the already-existing interactive console (not Bubble Tea).
 type Run func(context.Context, []string, io.Writer, io.Writer, *config.Config) int
 type Handlers struct {
-	Console Run
-	Authorize Run
-	PinHost Run
-	RegisterWorkload Run
-	Mutation func(context.Context, string, bool, bool, io.Writer, io.Writer, *config.Config) int
-	Transition func(context.Context, string, io.Writer, io.Writer, *config.Config) int
-	ClientStatus Run
+	Console            Run
+	Authorize          Run
+	PinHost            Run
+	RegisterWorkload   Run
+	Mutation           func(context.Context, string, bool, bool, io.Writer, io.Writer, *config.Config) int
+	Transition         func(context.Context, string, io.Writer, io.Writer, *config.Config) int
+	ClientStatus       Run
 	ScopedClientStatus Run
 }
 

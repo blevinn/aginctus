@@ -38,7 +38,7 @@ type RestrictedIncusProjectObserver interface {
 // remote alias or unverified instance label. Real Incus restricted-principal
 // negative VM evidence is still required before activating this verifier.
 type RestrictedIncusProjectVerifier struct {
-	Observer RestrictedIncusProjectObserver
+	Observer                      RestrictedIncusProjectObserver
 	PinnedServerCertificateSHA256 string
 }
 

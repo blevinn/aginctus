@@ -14,12 +14,12 @@ import (
 // the aginctus public CLI or MCP server. No leaf discovers worker credentials
 // or an Incus daemon until Cobra has validated its arguments.
 type Handlers struct {
-	Getenv func(string) string
+	Getenv    func(string) string
 	Preflight func(context.Context, testenv.TrustedIncusPreflightOptions) (testenv.IncusWorkerPreflightReport, error)
-	Accept func(context.Context, testenv.IncusAcceptanceOptions) (testenv.IncusAcceptanceReport, error)
-	Sweep func(context.Context, testenv.TrustedIncusSweepOptions, time.Time) (testenv.IncusReconcileResult, error)
-	Now func() time.Time
-	Revision string
+	Accept    func(context.Context, testenv.IncusAcceptanceOptions) (testenv.IncusAcceptanceReport, error)
+	Sweep     func(context.Context, testenv.TrustedIncusSweepOptions, time.Time) (testenv.IncusReconcileResult, error)
+	Now       func() time.Time
+	Revision  string
 }
 
 var ErrIncomplete = errors.New("worker operation incomplete or unverified")

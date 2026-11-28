@@ -12,7 +12,7 @@ import (
 
 // PlannerInput is bounded offline operator data, never daemon-derived trust.
 type PlannerInput struct {
-	Contract testenv.IncusBootstrapContract `json:"contract"`
+	Contract  testenv.IncusBootstrapContract  `json:"contract"`
 	Inventory testenv.IncusBootstrapInventory `json:"inventory"`
 }
 

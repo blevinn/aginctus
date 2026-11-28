@@ -1,8 +1,8 @@
 package environment
 
 import (
-	"context"
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -15,8 +15,8 @@ import (
 )
 
 type testProjectPeerAuthorizer struct {
-	binding Binding
-	calls int
+	binding     Binding
+	calls       int
 	revokeAfter int
 }
 
@@ -33,7 +33,7 @@ func authorizedAcceptedRequest(method, uri string) *http.Request {
 	peer := &x509.Certificate{Raw: []byte("verified-peer"), SerialNumber: big.NewInt(1)}
 	request.TLS = &tls.ConnectionState{
 		PeerCertificates: []*x509.Certificate{peer},
-		VerifiedChains: [][]*x509.Certificate{{peer}},
+		VerifiedChains:   [][]*x509.Certificate{{peer}},
 	}
 	return request
 }
@@ -63,7 +63,9 @@ func TestAuthenticatedAcceptedReadHandlerReturnsOnlyVerifiedPublishedState(t *te
 		t.Fatalf("invalid absence document: %+v err=%v", absent, err)
 	}
 	revision, err := BuildAcceptedRevision(nil, nil, candidate)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	source.revision, source.candidate = &revision, &candidate
 	authorizer.calls = 0
 	present := httptest.NewRecorder()
@@ -84,11 +86,11 @@ func TestAuthenticatedAcceptedReadHandlerReturnsOnlyVerifiedPublishedState(t *te
 }
 
 func TestAuthenticatedAcceptedReadHandlerFailsBeforeDisclosure(t *testing.T) {
-	for _, tc := range []struct{
-		name string
+	for _, tc := range []struct {
+		name    string
 		request func(string) *http.Request
-		change func(*AuthenticatedAcceptedReadHandler, *testProjectPeerAuthorizer, *acceptedSourceFixture, Candidate)
-		expect int
+		change  func(*AuthenticatedAcceptedReadHandler, *testProjectPeerAuthorizer, *acceptedSourceFixture, Candidate)
+		expect  int
 	}{
 		{"missing TLS", func(path string) *http.Request { return httptest.NewRequest(http.MethodGet, path, nil) }, nil, http.StatusUnauthorized},
 		{"POST", func(path string) *http.Request { return authorizedAcceptedRequest(http.MethodPost, path) }, nil, http.StatusMethodNotAllowed},
@@ -107,10 +109,14 @@ func TestAuthenticatedAcceptedReadHandlerFailsBeforeDisclosure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			handler, authorizer, source, candidate := acceptedHTTPFixture(t)
-			if tc.change != nil { tc.change(&handler, authorizer, source, candidate) }
+			if tc.change != nil {
+				tc.change(&handler, authorizer, source, candidate)
+			}
 			path := "/v1/accepted?environment=" + candidate.Environment.ID
 			request := authorizedAcceptedRequest(http.MethodGet, path)
-			if tc.request != nil { request = tc.request(path) }
+			if tc.request != nil {
+				request = tc.request(path)
+			}
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
 			if response.Code != tc.expect || strings.Contains(response.Body.String(), "sensitive") ||

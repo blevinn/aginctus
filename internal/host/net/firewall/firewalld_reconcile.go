@@ -10,12 +10,12 @@ import (
 // dedicated DROP zone. This domain operation never reads CLI arguments.
 type FirewalldReconcileActions struct {
 	EffectiveUID func() int
-	Command func(context.Context, string, string, ...string) (string, error)
-	Discover func(context.Context) (Policy, error)
+	Command      func(context.Context, string, string, ...string) (string, error)
+	Discover     func(context.Context) (Policy, error)
 }
 
 type FirewalldResult struct {
-	Interface string
+	Interface         string
 	AlreadyReconciled bool
 }
 

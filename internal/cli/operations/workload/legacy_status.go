@@ -16,7 +16,7 @@ import (
 // observation boundary, independent of project-scoped lifecycle operations.
 type LegacyStatusActions struct {
 	Inspect func(context.Context) ([]InspectedInstance, error)
-	Find func([]InspectedInstance, string, string, string, string) (string, error)
+	Find    func([]InspectedInstance, string, string, string, string) (string, error)
 }
 
 func FindManagedInstance(instances []InspectedInstance, name, resource, role, id string) (string, error) {

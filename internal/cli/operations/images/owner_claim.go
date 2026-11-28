@@ -15,6 +15,7 @@ import (
 // Compatibility shims for existing CLI call sites. Image ownership is
 // diagnostic resource evidence owned by incus/images, never authorization.
 var OwnedFingerprintPattern = incusimages.OwnedFingerprintPattern
+
 type ObservedClaimedImage = incusimages.ObservedClaimedImage
 
 func ExpectedOwnerClaim(scope incusscope.ProjectScope, alias, owner string) map[string]string {

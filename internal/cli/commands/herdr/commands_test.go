@@ -49,17 +49,19 @@ func TestHerdrRegisterValidatesBeforeLoading(t *testing.T) {
 			if err := root.Execute(); err == nil {
 				t.Fatal("accepted invalid syntax")
 			}
-			if loads != 0 || calls != 0 { t.Fatalf("invalid syntax loaded config %d times and called handlers %d times", loads, calls) }
+			if loads != 0 || calls != 0 {
+				t.Fatalf("invalid syntax loaded config %d times and called handlers %d times", loads, calls)
+			}
 		})
 	}
 }
 
 func TestHerdrRegisterDispatchesScopedStatusAndAliases(t *testing.T) {
 	for _, tc := range []struct {
-		args []string
-		operation string
+		args          []string
+		operation     string
 		dryRun, force bool
-		wantArgs []string
+		wantArgs      []string
 	}{
 		{[]string{"herdr", "client", "ensure", "--dry-run"}, "upsert", true, false, nil},
 		{[]string{"herdr", "client", "teardown", "--force"}, "delete", false, true, nil},
@@ -86,24 +88,32 @@ func TestHerdrRegisterDispatchesScopedStatusAndAliases(t *testing.T) {
 				},
 				ClientStatus: func(_ context.Context, args []string, _, _ io.Writer, _ *config.Config) int {
 					called++
-					if tc.operation != "status" || len(args) != 0 { t.Fatal("unexpected ambient status") }
+					if tc.operation != "status" || len(args) != 0 {
+						t.Fatal("unexpected ambient status")
+					}
 					return 0
 				},
 				ScopedClientStatus: func(_ context.Context, args []string, _, _ io.Writer, _ *config.Config) int {
 					called++
-					if tc.operation != "scoped" || !reflect.DeepEqual(args, tc.wantArgs) { t.Fatalf("scoped args %q", args) }
+					if tc.operation != "scoped" || !reflect.DeepEqual(args, tc.wantArgs) {
+						t.Fatalf("scoped args %q", args)
+					}
 					return 0
 				},
 			})
-			if err := root.Execute(); err != nil { t.Fatal(err) }
-			if loads != 1 || called != 1 { t.Fatalf("loads=%d handler calls=%d", loads, called) }
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			if loads != 1 || called != 1 {
+				t.Fatalf("loads=%d handler calls=%d", loads, called)
+			}
 		})
 	}
 }
 
 func TestHerdrRegisterHelpHasNoSideEffects(t *testing.T) {
 	var output bytes.Buffer
-	root := &cobra.Command{Use:"aginctus", SilenceUsage:true, SilenceErrors:true}
+	root := &cobra.Command{Use: "aginctus", SilenceUsage: true, SilenceErrors: true}
 	root.SetOut(&output)
 	root.SetErr(&output)
 	root.SetArgs([]string{"herdr", "client", "--help"})
@@ -112,6 +122,10 @@ func TestHerdrRegisterHelpHasNoSideEffects(t *testing.T) {
 		loads++
 		return nil, nil
 	}, &status, Handlers{})
-	if err := root.Execute(); err != nil { t.Fatal(err) }
-	if loads != 0 { t.Fatal("help loaded configuration") }
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if loads != 0 {
+		t.Fatal("help loaded configuration")
+	}
 }

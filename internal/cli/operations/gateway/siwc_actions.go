@@ -96,10 +96,16 @@ func SyncGatewaySIWC(ctx context.Context, effective *config.Config,
 	manage func(context.Context, *config.Config, *gatewaycontrol.Store, siwc.Operation) (siwc.Result, error),
 ) error {
 	attachment, err := SIWCAttachment(effective)
-	if err != nil { return err }
-	if err := prepare(ctx, attachment); err != nil { return err }
+	if err != nil {
+		return err
+	}
+	if err := prepare(ctx, attachment); err != nil {
+		return err
+	}
 	registered, err := store(effective)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	_, err = manage(ctx, effective, registered, siwc.Operation{Action: "sync"})
 	return err
 }

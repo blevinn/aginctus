@@ -15,8 +15,8 @@ import (
 	clioutput "github.com/blevinn/aginctus/internal/cli/output"
 	"github.com/blevinn/aginctus/internal/config"
 	"github.com/blevinn/aginctus/internal/plugins"
-	"github.com/blevinn/aginctus/pkg/client"
 	"github.com/blevinn/aginctus/pkg/api"
+	"github.com/blevinn/aginctus/pkg/client"
 	"github.com/spf13/cobra"
 )
 
