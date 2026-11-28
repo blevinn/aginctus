@@ -1,0 +1,89 @@
+"""Hostless checks for development-source managed execution."""
+
+import contextlib
+import io
+import json
+import subprocess
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tests.vm_harness import managed_development as development, runner
+from tests.vm_harness.test_managed_regression import DIGEST, DRV, OUTPUT, REVISION, receipt
+
+SOURCE = Path("/nix/store/" + "c" * 32 + "-source")
+
+
+class ManagedDevelopmentTests(unittest.TestCase):
+    def test_dirty_checkout_uses_snapshot_not_mutable_worktree(self):
+        record = receipt("native-instance", ("native_instance_scenario",))
+        record["source_revision"] = "unavailable"
+        with (
+            patch.object(development, "snapshot", return_value=(SOURCE, DIGEST)),
+            patch.object(development, "evaluate", return_value=DRV) as evaluate,
+            patch.object(development.managed, "build", return_value=(OUTPUT, "fresh")) as build,
+            patch.object(development.managed, "read_receipt", return_value=record),
+            contextlib.redirect_stdout(io.StringIO()) as stdout,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            code = development.run(
+                Path("."), {}, lambda: runner.Provenance(REVISION, True, DIGEST), "native-instance",
+            )
+        self.assertEqual(code, 0)
+        evaluate.assert_called_once_with(Path("."), {}, SOURCE, "testenv-managed-native-instance")
+        build.assert_called_once_with(Path("."), {}, DRV)
+        report = json.loads(stdout.getvalue())
+        self.assertEqual(report["profile"], "managed_fixture_development")
+        self.assertEqual(report["source_revision"], "unavailable")
+        self.assertEqual(report["source_snapshot"], str(SOURCE))
+        self.assertTrue(report["checkout_dirty_before_snapshot"])
+        self.assertEqual(report["agent_admission"], "not_verified")
+        self.assertEqual(report["host_teardown"], "not_verified")
+
+    def test_clean_revision_receipt_cannot_substitute_for_snapshot(self):
+        record = receipt("native-instance", ("native_instance_scenario",))
+        with (
+            patch.object(development, "snapshot", return_value=(SOURCE, DIGEST)),
+            patch.object(development, "evaluate", return_value=DRV),
+            patch.object(development.managed, "build", return_value=(OUTPUT, "fresh")),
+            patch.object(development.managed, "read_receipt", return_value=record),
+            contextlib.redirect_stdout(io.StringIO()) as stdout,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            code = development.run(
+                Path("."), {}, lambda: runner.Provenance(REVISION, True, DIGEST), "native-instance",
+            )
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(stdout.getvalue())["results"][0]["failure_stage"], "receipt")
+
+    def test_snapshot_rejects_non_store_path(self):
+        with patch.object(development.subprocess, "run", return_value=subprocess.CompletedProcess(
+            [], 0, '{"path":"/tmp/not-store"}', "",
+        )):
+            with self.assertRaises(ValueError):
+                development.snapshot(Path("."), {})
+
+    def test_evaluation_pins_path_and_disables_lock_writes(self):
+        with patch.object(development.subprocess, "run", return_value=subprocess.CompletedProcess(
+            [], 0, DRV, "",
+        )) as run:
+            self.assertEqual(development.evaluate(Path("."), {}, SOURCE, "fixed"), DRV)
+        command = run.call_args.args[0]
+        self.assertIn(f"path:{SOURCE}#fixed.drvPath", command)
+        self.assertIn("--no-write-lock-file", command)
+        self.assertIn("--no-update-lock-file", command)
+
+    def test_dispatch_only_allows_managed_scenarios(self):
+        with (
+            patch.object(development, "run", return_value=0) as run,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(runner.main(["managed-development", "native-instance"]), 0)
+            for scenario in ("smoke", "full-stack", "native-oci"):
+                with self.subTest(scenario=scenario), self.assertRaises(SystemExit):
+                    runner.main(["managed-development", scenario])
+        run.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
