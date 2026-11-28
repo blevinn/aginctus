@@ -45,6 +45,24 @@ Nix builds can still download locked dependencies and consume host disk/CPU.
 No real network isolation or quota is claimed by this runner alone. Existing
 `just check-all` remains hostless and does not start this VM.
 
+## Local capability preflight
+
+From the isolated development worktree, run:
+
+```sh
+nix develop -c just testenv-preflight
+```
+
+This read-only JSON diagnostic checks the caller platform, presence of Nix,
+Git and timeout, flake files, caller access to the KVM API, and available
+store/scratch space. A pass means the basic caller checks passed; a missing
+or inaccessible caller KVM device is an advisory because the Nix daemon
+may run builds under a different identity. Check the actual builder with a
+disposable test; effective sandbox, builder KVM and host teardown remain
+unverified. No Incus configuration, host services or provider credentials
+are required or changed by the diagnostic. It does not change permissions
+or install missing prerequisites.
+
 ## Managed worker entrypoint (experimental)
 
 The fixed managed `native-instance` build is a separate operator path,
@@ -57,6 +75,7 @@ still requires a reviewed immutable checkout:
 ```sh
 just testenv-worker-lifecycle
 just testenv-managed-native-instance
+just testenv-managed-native-joined-lifecycle
 ```
 
 The recipes request sandboxing, strip common inherited daemon/QEMU/SSH
@@ -67,7 +86,7 @@ the managed native-instance recipe now invokes the existing VM launcher
 with `managed-test native-instance` and emits a single-scenario JSON report
 using the integrated receipt validator. Use a clean reviewed checkout for
 this evidence path. A cached result is not a fresh trial. Only the
-catalog-mapped offline scenario is selectable; no fallback to the legacy
+catalog-mapped offline scenarios are selectable; no fallback to the legacy
 runner is permitted. The worker scenario plan reports `managed_target`
 separately from the legacy batch target and remains `not_admitted` for
 persistent worker admission; local authorized batch availability is not
@@ -78,7 +97,7 @@ No ordinary VM test or MCP execution default changes. See the
 ## Integrated managed regression
 
 From a clean, reviewed Git checkout on an authorized local x86_64 KVM
-builder, run the fixed nine-fixture regression sequentially:
+builder, run the fixed ten-fixture regression sequentially:
 
 ```sh
 nix develop -c just testenv-regression > /tmp/testenv-regression.json
@@ -86,7 +105,7 @@ nix develop -c just testenv-regression > /tmp/testenv-regression.json
 
 The existing Python batch launcher selects only the reviewed targets:
 standalone native-instance, worker lifecycle, managed native-instance,
-independent recovery, payload transfer, nested KVM, project admission,
+managed native joined lifecycle, independent recovery, payload transfer, nested KVM, project admission,
 runtime resources and offline network. No arbitrary Nix target, remote
 builder, host Incus, debug console or live provider is accepted. Each build
 requests sandboxing and no remote builders; verify the effective daemon

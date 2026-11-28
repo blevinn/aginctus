@@ -6,6 +6,7 @@
   nixpkgs,
   system,
   nativeInstance ? false,
+  joinedLifecycle ? false,
   independentRecovery ? false,
   payloadTransfer ? false,
   nestedKVM ? false,
@@ -15,16 +16,38 @@
 }:
 let
   pkgs = import nixpkgs { inherit system; };
+  nativeScenario =
+    if nativeInstance then
+      "native-instance"
+    else if joinedLifecycle then
+      "native-joined-lifecycle"
+    else
+      "";
   image =
     if nativeInstance then
       self.packages.${system}.testenv-native-instance-vm-image
+    else if joinedLifecycle then
+      self.packages.${system}.testenv-native-joined-lifecycle-vm-image
     else
       self.packages.${system}.testenv-incus-vm-image;
-  workerTimeout = if nativeInstance then "43min" else "13min";
-  trialTimeout = if nativeInstance then 2700 else 900;
+  workerTimeout = if nativeScenario != "" then "43min" else "13min";
+  trialTimeout = if nativeScenario != "" then 2700 else 900;
   worker = self.packages.${system}.testenv-cli;
   product = self.packages.${system}.aginctus;
 in
+assert
+  !(
+    joinedLifecycle
+    && (
+      nativeInstance
+      || independentRecovery
+      || payloadTransfer
+      || nestedKVM
+      || projectAdmission
+      || runtimeResources
+      || offlineNetwork
+    )
+  );
 assert !(nativeInstance && independentRecovery);
 assert !(payloadTransfer && (nativeInstance || independentRecovery));
 assert !(nestedKVM && (nativeInstance || independentRecovery || payloadTransfer));
@@ -53,6 +76,8 @@ pkgs.testers.runNixOSTest {
       "aginctus-testenv-independent-recovery"
     else if nativeInstance then
       "aginctus-testenv-managed-native-instance"
+    else if joinedLifecycle then
+      "aginctus-testenv-managed-native-joined-lifecycle"
     else if payloadTransfer then
       "aginctus-testenv-payload-transfer"
     else if nestedKVM then
@@ -204,8 +229,8 @@ pkgs.testers.runNixOSTest {
       # The worker itself is nested under the NixOS test driver. Requiring
       # another guest inside the Incus VM would add a third VM layer; keep
       # that distinct from this two-layer lifecycle fixture.
-      ${pkgs.lib.optionalString nativeInstance ''
-        argv += ["--scenario", "native-instance"]
+      ${pkgs.lib.optionalString (nativeScenario != "") ''
+        argv += ["--scenario", ${builtins.toJSON nativeScenario}]
       ''}
       ${pkgs.lib.optionalString payloadTransfer ''
         argv += ["--require-payload-transfer"]
@@ -249,6 +274,10 @@ pkgs.testers.runNixOSTest {
               assert report["scenario"] == "native-instance"
               assert checks["native_instance_scenario"] == "pass"
             ''}
+            ${pkgs.lib.optionalString joinedLifecycle ''
+              assert report["scenario"] == "native-joined-lifecycle"
+              assert checks["native_joined_lifecycle_scenario"] == "pass"
+            ''}
             assert checks["nested_kvm_guest_execution"] == ${
               builtins.toJSON (if nestedKVM then "pass" else "not_verified")
             }
@@ -265,7 +294,7 @@ pkgs.testers.runNixOSTest {
             assert all(volume["type"] == "image" for volume in final_volumes)
             public = fixture_receipt(
                 report,
-                ${builtins.toJSON (if nativeInstance then "native-instance" else "")},
+                ${builtins.toJSON nativeScenario},
                 ${builtins.toJSON (self.rev or "unavailable")},
                 ${builtins.toJSON (builtins.hashFile "sha256" "${self}/flake.lock")},
                 fingerprint,

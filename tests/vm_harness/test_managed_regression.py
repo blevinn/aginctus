@@ -173,6 +173,26 @@ class ManagedRegressionTests(unittest.TestCase):
         run.assert_called_once()
         self.assertEqual(run.call_args.args[-1], "native-instance")
 
+    def test_joined_scenario_has_separate_image_and_gate(self):
+        scenario = "native-joined-lifecycle"
+        target = "testenv-managed-native-joined-lifecycle"
+        record = receipt(scenario, ("native_joined_lifecycle_scenario",))
+        with (
+            patch.object(regression, "evaluate", return_value=DRV) as evaluate,
+            patch.object(regression, "build", return_value=(OUTPUT, "not_verified")),
+            patch.object(regression, "read_receipt", return_value=record),
+            contextlib.redirect_stdout(io.StringIO()) as stdout,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            code = regression.run_scenario(Path("."), {}, lambda: PROVENANCE, scenario)
+        self.assertEqual(code, 0)
+        evaluate.assert_called_once_with(Path("."), {}, target)
+        self.assertEqual(json.loads(stdout.getvalue())["results"][0]["receipt"], record)
+        with self.assertRaises(ValueError):
+            regression.validate_receipt(
+                record, "native-instance", ("native_instance_scenario",), REVISION, DIGEST,
+            )
+
     def test_runner_dispatches_only_fixed_regression(self):
         with (
             patch.object(regression, "run", return_value=0) as run,

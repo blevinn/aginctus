@@ -47,13 +47,20 @@ func NewAcceptance(handlers Handlers) *cobra.Command {
 	cmd.Flags().StringVar(&cfg.ReportRoot, "report-root", "", "required: existing worker-owned 0700 evidence directory")
 	cmd.Flags().StringVar(&cfg.ForeignInstance, "foreign-instance", "", "required: existing unsigned foreign VM sentinel")
 	cmd.Flags().BoolVar(&cfg.RequireNestedKVM, "require-nested-kvm", false, "require the fixed nested KVM guest execution probe")
-	cmd.Flags().StringVar(&cfg.Scenario, "scenario", "", "optional fixed scenario: native-instance (requires the reviewed scenario image)")
+	cmd.Flags().StringVar(&cfg.Scenario, "scenario", "", "optional fixed scenario: native-instance or native-joined-lifecycle (requires the matching reviewed scenario image)")
 	cmd.Flags().BoolVar(&cfg.RequirePayloadTransfer, "require-payload-transfer", false, "require a fixed synthetic guest file transfer and exact readback")
 	return cmd
 }
 
 // Only expose fixed stage codes, never arbitrary errors or private evidence.
 func acceptanceFailureStage(stage string) string {
+	if suffix, ok := strings.CutPrefix(stage, "native_joined_lifecycle_scenario"); ok {
+		mapped := "native_instance_scenario" + suffix
+		if acceptanceFailureStage(mapped) == mapped {
+			return stage
+		}
+		return "unknown"
+	}
 	if suffix, ok := strings.CutPrefix(stage, "native_instance_scenario_step_"); ok {
 		step, err := strconv.Atoi(suffix)
 		if err == nil && step >= 0 && step <= 63 && strconv.Itoa(step) == suffix {
