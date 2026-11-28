@@ -15,6 +15,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+if __package__:
+    from . import managed_reports
+else:
+    import managed_reports
+
 SUITE = (
     ("vm-harness-native-instance", None, ()),
     ("testenv-disposable-worker-fixture", "worker-lifecycle", ()),
@@ -171,21 +176,34 @@ def build(root, env, drv):
     return output, freshness
 
 
-def run(root, env, provenance):
-    return _run(root, env, provenance, SUITE, "managed_fixture_regression")
+def finish(root, report, *, retain):
+    if retain:
+        try:
+            path = managed_reports.retain(root, report)
+            print(f"Managed evidence: {path}", file=sys.stderr)
+        except (OSError, ValueError):
+            print("FAIL: unable to retain managed report", file=sys.stderr)
+            report["status"] = "fail"
+            report.setdefault("failure_stage", "report")
+    print(json.dumps(report, sort_keys=True))
+    return 0 if report["status"] == "pass" else 1
 
 
-def run_scenario(root, env, provenance, scenario):
+def run(root, env, provenance, *, retain=False):
+    return _run(root, env, provenance, SUITE, "managed_fixture_regression", retain=retain)
+
+
+def run_scenario(root, env, provenance, scenario, *, retain=False):
     target = MANAGED_SCENARIOS.get(scenario)
     if target is None:
         raise ValueError("managed scenario unavailable")
     selection = tuple(item for item in SUITE if item[:2] == (target, scenario))
     if len(selection) != 1:
         raise ValueError("managed scenario receipt contract unavailable")
-    return _run(root, env, provenance, selection, "managed_fixture_scenario")
+    return _run(root, env, provenance, selection, "managed_fixture_scenario", retain=retain)
 
 
-def _run(root, env, provenance, suite, profile):
+def _run(root, env, provenance, suite, profile, *, retain):
     initial = provenance()
     revision = initial.git_revision
     digest = initial.flake_lock_sha256
@@ -200,8 +218,7 @@ def _run(root, env, provenance, suite, profile):
         or not isinstance(digest, str) or not HEX64.fullmatch(digest)
     ):
         report["failure_stage"] = "source"
-        print(json.dumps(report, sort_keys=True))
-        return 1
+        return finish(root, report, retain=retain)
     base_fingerprint = None
     for entry, (target, scenario, extra) in zip(report["results"], suite, strict=True):
         stage = "source"
@@ -235,5 +252,4 @@ def _run(root, env, provenance, suite, profile):
             break
     if all(entry["status"] == "pass" for entry in report["results"]):
         report["status"] = "pass"
-    print(json.dumps(report, sort_keys=True))
-    return 0 if report["status"] == "pass" else 1
+    return finish(root, report, retain=retain)
