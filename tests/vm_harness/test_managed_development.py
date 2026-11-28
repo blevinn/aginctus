@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.vm_harness import managed_development as development, runner
+from tests.vm_harness import managed_development as development
+from tests.vm_harness import runner
 from tests.vm_harness.test_managed_regression import DIGEST, DRV, OUTPUT, REVISION, receipt
 
 SOURCE = Path("/nix/store/" + "c" * 32 + "-source")
@@ -57,11 +58,13 @@ class ManagedDevelopmentTests(unittest.TestCase):
         self.assertEqual(json.loads(stdout.getvalue())["results"][0]["failure_stage"], "receipt")
 
     def test_snapshot_rejects_non_store_path(self):
-        with patch.object(development.subprocess, "run", return_value=subprocess.CompletedProcess(
-            [], 0, '{"path":"/tmp/not-store"}', "",
-        )):
-            with self.assertRaises(ValueError):
-                development.snapshot(Path("."), {})
+        with (
+            patch.object(development.subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 0, '{"path":"/tmp/not-store"}', "",
+            )),
+            self.assertRaises(ValueError),
+        ):
+            development.snapshot(Path("."), {})
 
     def test_evaluation_pins_path_and_disables_lock_writes(self):
         with patch.object(development.subprocess, "run", return_value=subprocess.CompletedProcess(
