@@ -54,7 +54,7 @@ func (c *acceptanceFake) ExecGuest(_ context.Context, _ string, argv []string) (
 		}
 		return VMExecResult{Stdout: "nested_kvm_guest_execution_verified\n"}, nil
 	}
-	if len(argv) == 9 && argv[0] == systemctlGuest && argv[1] == "show" && argv[8] == nativeScenarioUnit {
+	if len(argv) == 9 && argv[0] == systemctlGuest && argv[1] == "show" && (argv[8] == nativeScenarioUnit || argv[8] == nativeJoinedUnit) {
 		if !c.scenarioStarted {
 			return VMExecResult{Stdout: "LoadState=loaded\nActiveState=inactive\nSubState=dead\nResult=success\nExecMainCode=0\nExecMainStatus=0\n"}, nil
 		}
@@ -70,7 +70,7 @@ func (c *acceptanceFake) ExecGuest(_ context.Context, _ string, argv []string) (
 	if len(argv) == 2 && argv[0] == "/run/current-system/sw/bin/cat" && argv[1] == "/run/aginctus-testenv-native-assertion" {
 		return VMExecResult{Stdout: c.assertionLine}, nil
 	}
-	if len(argv) == 4 && argv[0] == systemctlGuest && argv[1] == "start" && argv[2] == "--no-block" && argv[3] == nativeScenarioUnit {
+	if len(argv) == 4 && argv[0] == systemctlGuest && argv[1] == "start" && argv[2] == "--no-block" && (argv[3] == nativeScenarioUnit || argv[3] == nativeJoinedUnit) {
 		c.scenarioStarted = true
 		return VMExecResult{}, nil
 	}
@@ -182,7 +182,7 @@ func TestIncusAcceptanceUsesSignedBackendAndActualScopedExpiry(t *testing.T) {
 			t.Fatalf("missing actual check %s: %+v", id, r)
 		}
 	}
-	for _, id := range []string{"crash_reboot", "nested_kvm_guest_execution", "native_instance_scenario", "payload_transfer", "nested_isolation", "storage_reclamation", "report_retention"} {
+	for _, id := range []string{"crash_reboot", "nested_kvm_guest_execution", "native_instance_scenario", "native_joined_lifecycle_scenario", "payload_transfer", "nested_isolation", "storage_reclamation", "report_retention"} {
 		if checkStatus(r, id) != "not_verified" {
 			t.Fatalf("overclaimed %s", id)
 		}
@@ -442,6 +442,42 @@ func TestIncusAcceptanceReportsBoundedNativeAssertionAndCleans(t *testing.T) {
 		if err == nil || r.FailureStage != tc.want || checkStatus(r, "native_instance_scenario") != "fail" ||
 			checkStatus(r, "instance_cleanup") != "pass" || len(c.vms) != 1 {
 			t.Fatalf("failed scenario lost diagnostic or cleanup: %+v %v", r, err)
+		}
+	}
+}
+
+func TestIncusAcceptanceJoinedScenarioAndCleanup(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		c, b, cfg := acceptanceFixture(t)
+		cfg.Scenario = nativeJoinedScenario
+		c.badScenario = fail
+		r, err := runAcceptanceFixture(t, b, cfg, func(IncusAcceptanceReport) error { return nil }, func(_ context.Context, expiry time.Time) error {
+			b.now = func() time.Time { return expiry }
+			return nil
+		})
+		want := "pass"
+		if fail {
+			want = "fail"
+		}
+		if (err != nil) != fail || r.Status != want || checkStatus(r, "native_joined_lifecycle_scenario") != want ||
+			checkStatus(r, "native_instance_scenario") != "not_verified" || checkStatus(r, "instance_cleanup") != "pass" ||
+			checkStatus(r, "root_volumes") != "pass" || len(c.vms) != 1 {
+			t.Fatalf("joined scenario or cleanup: %+v %v", r, err)
+		}
+		starts := 0
+		for _, argv := range c.commands {
+			if len(argv) == 4 && argv[0] == systemctlGuest && argv[1] == "start" {
+				if argv[3] != nativeJoinedUnit {
+					t.Fatalf("wrong unit: %v", argv)
+				}
+				starts++
+			}
+		}
+		if starts != 1 {
+			t.Fatalf("expected one fixed unit launch, got %d", starts)
+		}
+		if fail && r.FailureStage != "native_joined_lifecycle_scenario_unit_failed" {
+			t.Fatalf("wrong failure stage: %s", r.FailureStage)
 		}
 	}
 }
