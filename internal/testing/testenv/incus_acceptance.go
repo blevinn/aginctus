@@ -63,7 +63,8 @@ type IncusAcceptanceReport struct {
 }
 
 func (cfg IncusAcceptanceOptions) validate() error {
-	if (cfg.Scenario != "" && (cfg.Scenario != nativeInstanceScenario || cfg.RequireNestedKVM)) ||
+	_, _, knownScenario := nativeScenarioBinding(cfg.Scenario)
+	if (cfg.Scenario != "" && (!knownScenario || cfg.RequireNestedKVM || cfg.RequirePayloadTransfer)) ||
 		cfg.Acknowledgement != DisposableWorkerAcknowledgement ||
 		cfg.SocketPath != "/var/lib/incus/unix.socket" || cfg.Project != DefaultVMProject ||
 		!vmDigest.MatchString(cfg.ImageFingerprint) ||
@@ -172,7 +173,7 @@ func RunTrustedIncusAcceptance(ctx context.Context, cfg IncusAcceptanceOptions) 
 		return report, err
 	}
 	budget := 10 * time.Minute
-	if cfg.Scenario == nativeInstanceScenario {
+	if cfg.Scenario != "" {
 		budget = 40 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(ctx, budget)
@@ -212,7 +213,7 @@ func newIncusAcceptanceReport(cfg IncusAcceptanceOptions, runID string) IncusAcc
 	r := IncusAcceptanceReport{SchemaVersion: 1, Profile: "dedicated_worker", Tier: "disposable_guest_no_live_provider",
 		RunID: runID, CreatedUTC: time.Now().UTC(), Revision: cfg.Revision, Scenario: cfg.Scenario,
 		ImageFingerprint: cfg.ImageFingerprint, Project: cfg.Project, Status: "fail", FailureStage: "preflight"}
-	for _, id := range []string{"project_policy", "ephemeral_lifecycle", "retained_lifecycle", "scoped_ttl_recovery", "root_volumes", "foreign_preserved", "instance_cleanup", "crash_reboot", "nested_kvm_guest_execution", "native_instance_scenario", "payload_transfer", "nested_isolation", "storage_reclamation", "report_retention"} {
+	for _, id := range []string{"project_policy", "ephemeral_lifecycle", "retained_lifecycle", "scoped_ttl_recovery", "root_volumes", "foreign_preserved", "instance_cleanup", "crash_reboot", "nested_kvm_guest_execution", "native_instance_scenario", "native_joined_lifecycle_scenario", "payload_transfer", "nested_isolation", "storage_reclamation", "report_retention"} {
 		r.Results = append(r.Results, IncusAcceptanceCheck{ID: id, Status: "not_verified"})
 	}
 	return r
@@ -324,7 +325,7 @@ func runIncusAcceptance(ctx context.Context, b *IncusVMBackend, cfg IncusAccepta
 		result.FailureStage = string(mode) + "_create"
 		spec := VMCreateSpec{Backend: IncusBackend, Project: DefaultVMProject, ImageFingerprint: cfg.ImageFingerprint,
 			CPU: 2, MemoryMiB: 4096, RootDiskGiB: 32, TimeToLive: 3 * time.Minute, Retention: mode}
-		if cfg.Scenario == nativeInstanceScenario && mode == VMEphemeral {
+		if cfg.Scenario != "" && mode == VMEphemeral {
 			spec.TimeToLive = nativeScenarioTTL
 		}
 		ref, createErr := b.Create(ctx, spec)
@@ -382,14 +383,18 @@ func runIncusAcceptance(ctx context.Context, b *IncusVMBackend, cfg IncusAccepta
 			}
 			result.set("payload_transfer", "pass")
 		}
-		if cfg.Scenario == nativeInstanceScenario && mode == VMEphemeral {
-			result.FailureStage = "native_instance_scenario"
-			if err := runNativeInstanceScenario(ctx, b, ref); err != nil {
-				result.FailureStage = nativeScenarioFailureStage(err)
-				result.set("native_instance_scenario", "fail")
-				return result, errors.New("native-instance scenario failed or unverified")
+		if cfg.Scenario != "" && mode == VMEphemeral {
+			_, gate, known := nativeScenarioBinding(cfg.Scenario)
+			if !known {
+				return result, errors.New("unreviewed native scenario")
 			}
-			result.set("native_instance_scenario", "pass")
+			result.FailureStage = gate
+			if err := runNativeScenario(ctx, b, ref, cfg.Scenario); err != nil {
+				result.FailureStage = nativeScenarioFailureStage(gate, err)
+				result.set(gate, "fail")
+				return result, errors.New("native scenario failed or unverified")
+			}
+			result.set(gate, "pass")
 		}
 		// A copied signed ref cannot be retargeted at a foreign resource.
 		forged := ref

@@ -131,7 +131,10 @@ in
     print("INCUS OBSERVATION: both projects unchanged, including unselected and foreign fixtures")
   ''
   + pkgs.lib.optionalString joinedLifecycle ''
-    machine.succeed("incus network list --project default --format=json | jq -e '.[] | select(.name == \"fixture-mgmt\")' >/run/aginctus-joined-bridge.json")
+    machine.succeed("incus network list --project default --format=json | jq -e '.[] | select(.name == \"fixture-mgmt\")' >/run/aginctus-joined-bridge.json"
+                    " && chmod 0644 /run/aginctus-joined-bridge.json"
+                    " && test $(stat -c '%u:%a' /run/aginctus-joined-bridge.json) = 0:644"
+                    " && " + operator + " test -r /run/aginctus-joined-bridge.json")
     machine.succeed("touch /run/aginctus-joined-lifecycle-disposable")
     output = machine.succeed(
         operator + " AGINCTUS_JOINED_LIFECYCLE_VM=disposable-vm"

@@ -14,7 +14,8 @@ SPEC.loader.exec_module(receipt)
 def report_for(scenario, payload=False, nested_kvm=False):
     checks = [{"id": key, "status": "pass"} for key in receipt.REQUIRED_LIFECYCLE]
     checks += [{"id": key, "status": "not_verified"} for key in receipt.UNVERIFIED]
-    checks.append({"id": "native_instance_scenario", "status": "pass" if scenario else "not_verified"})
+    checks.append({"id": "native_instance_scenario", "status": "pass" if scenario == "native-instance" else "not_verified"})
+    checks.append({"id": "native_joined_lifecycle_scenario", "status": "pass" if scenario == "native-joined-lifecycle" else "not_verified"})
     checks.append({"id": "payload_transfer", "status": "pass" if payload else "not_verified"})
     checks.append({"id": "nested_kvm_guest_execution", "status": "pass" if nested_kvm else "not_verified"})
     return {
@@ -32,13 +33,26 @@ def report_for(scenario, payload=False, nested_kvm=False):
 
 class FixtureReceiptTest(unittest.TestCase):
     def test_scope_and_redaction(self):
-        for scenario in ("", "native-instance"):
+        for scenario in ("", "native-instance", "native-joined-lifecycle"):
             result = receipt.fixture_receipt(report_for(scenario), scenario, "rev", "b" * 64, "a" * 64)
             self.assertEqual(result["status"], "pass")
             self.assertEqual(result["host_teardown"], "not_verified")
             self.assertEqual(result["agent_admission"], "not_verified")
             self.assertNotIn("private", str(result))
             self.assertNotIn("handles", result)
+
+    def test_joined_scope_requires_distinct_gate(self):
+        scenario = "native-joined-lifecycle"
+        result = receipt.fixture_receipt(report_for(scenario), scenario, "rev", "b" * 64, "a" * 64)
+        checks = {item["id"]: item["status"] for item in result["results"]}
+        self.assertEqual(checks["native_joined_lifecycle_scenario"], "pass")
+        self.assertNotIn("native_instance_scenario", checks)
+        for gate, status in (("native_joined_lifecycle_scenario", "not_verified"),
+                             ("native_instance_scenario", "pass")):
+            report = report_for(scenario)
+            next(item for item in report["results"] if item["id"] == gate)["status"] = status
+            with self.subTest(gate=gate), self.assertRaises(ValueError):
+                receipt.fixture_receipt(report, scenario, "rev", "b" * 64, "a" * 64)
 
     def test_payload_scope(self):
         result = receipt.fixture_receipt(
