@@ -129,8 +129,33 @@ func PublishLocalProtectedGatewayCredentials(ctx context.Context, grantPath, ope
 }
 
 func (e *protectedExecution) deliveryReceipt() (GatewayCredentialDeliveryReceipt, error) {
+	// Prefer evidence for the exact currently observed pair. An absent
+	// incarnation record may be a first delivery; a corrupt record never
+	// permits fallback. The caller still verifies the actual pair and files.
+	pg, _, pgErr := e.sdk.GetInstance(e.plan.pair.Postgres.Name)
+	llm, _, llmErr := e.sdk.GetInstance(e.plan.pair.LiteLLM.Name)
+	if pgErr == nil && llmErr == nil && pg != nil && llm != nil && !pg.CreatedAt.IsZero() && !llm.CreatedAt.IsZero() {
+		r, err := e.readDeliveryReceipt(e.incarnationReceiptPath(pg.CreatedAt, llm.CreatedAt))
+		if !errors.Is(err, os.ErrNotExist) {
+			if err != nil || !r.PostgresCreatedAt.Equal(pg.CreatedAt) || !r.LiteLLMCreatedAt.Equal(llm.CreatedAt) {
+				return GatewayCredentialDeliveryReceipt{}, errCredentialDelivery
+			}
+			return r, nil
+		}
+	}
+	return e.baseDeliveryReceipt()
+}
+
+func (e *protectedExecution) baseDeliveryReceipt() (GatewayCredentialDeliveryReceipt, error) {
+	r, err := e.readDeliveryReceipt(filepath.Join(e.provenance.directory, e.revision.ID+"-delivery.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return e.readDeliveryReceipt(filepath.Join(e.provenance.directory, "delivery.json"))
+	}
+	return r, err
+}
+
+func (e *protectedExecution) readDeliveryReceipt(path string) (GatewayCredentialDeliveryReceipt, error) {
 	var receipt GatewayCredentialDeliveryReceipt
-	path := filepath.Join(e.provenance.directory, "delivery.json")
 	raw, err := filestate.ReadPrivateFile(path, 8192)
 	if err != nil {
 		return receipt, err
@@ -146,6 +171,7 @@ func (e *protectedExecution) deliveryReceipt() (GatewayCredentialDeliveryReceipt
 	}
 	return receipt, nil
 }
+
 func (e *protectedExecution) saveDeliveryReceipt(r GatewayCredentialDeliveryReceipt) error {
 	path := filepath.Join(e.provenance.directory, "delivery.json")
 	raw, err := json.Marshal(r)

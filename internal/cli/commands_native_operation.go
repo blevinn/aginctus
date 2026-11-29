@@ -60,7 +60,12 @@ func registerNativeOperationInspection(state *cobra.Command, out io.Writer, form
 				if operationID == "" {
 					return errors.New("recovery requires one exact operation ID")
 				}
-				if err := environment.RecoverProjectOperation(cmd.Context(), config, *project, *id, revision, target, operationID); err != nil {
+				if herdr {
+					err = environment.RecoverProjectHerdrStop(cmd.Context(), config, *project, *id, revision, operationID)
+				} else {
+					err = environment.RecoverProjectOperation(cmd.Context(), config, *project, *id, revision, target, operationID)
+				}
+				if err != nil {
 					return err
 				}
 				return clioutput.WriteStructured(out, f, nativeOperationRecoveryDocument{
@@ -77,7 +82,7 @@ func registerNativeOperationInspection(state *cobra.Command, out io.Writer, form
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&recoverOperation, "recover", false, "Resolve positively observed terminal reconcile tasks with a separate recovery grant")
+	cmd.Flags().BoolVar(&recoverOperation, "recover", false, "Resolve supported positively observed terminal tasks with a separate recovery grant")
 	cmd.Flags().BoolVar(&herdr, "herdr", false, "Inspect the selected accepted Herdr component")
 	cmd.Flags().BoolVar(&gateway, "gateway", false, "Inspect the selected accepted protected gateway component")
 	cmd.Flags().StringVar(&workload, "workload", "", "Exact accepted workload ID")
@@ -90,8 +95,8 @@ func nativeOperationSelection(workload string, herdr, gateway, recoverOperation 
 	if herdr && gateway || workload != "" && (herdr || gateway) || workload == "" && !herdr && !gateway {
 		return "", "", errors.New("select exactly one workload, Herdr or gateway")
 	}
-	if recoverOperation && (herdr || gateway) {
-		return "", "", errors.New("component recovery is not enabled; inspect the operation without replay")
+	if recoverOperation && gateway {
+		return "", "", errors.New("gateway recovery is not enabled; inspect the operation without replay")
 	}
 	switch {
 	case herdr:

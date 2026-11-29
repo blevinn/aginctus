@@ -29,7 +29,7 @@ var errRecoveryUnverified = errors.New("native workload recovery evidence unavai
 // check belongs to the service handler; both persistent locks are held here.
 func (s *LocalProjectStateStore) recoverProjectExecution(ctx context.Context, desc Descriptor, revision AcceptedRevision, grant projectExecutionGrant, id string, observer projectRecoveryObserver, authorize func() bool) error {
 	if ctx == nil || observer == nil || authorize == nil || !authorize() ||
-		grant.Operation != "recover" || !grant.valid(s.binding) ||
+		(grant.Operation != "recover" && grant.Operation != "herdr-recover") || !grant.valid(s.binding) ||
 		grant.RevisionID != revision.ID || grant.EnvironmentID != desc.ID || desc.Binding != s.binding {
 		return errRecoveryUnverified
 	}
@@ -40,6 +40,9 @@ func (s *LocalProjectStateStore) recoverProjectExecution(ctx context.Context, de
 	defer lock.Close()
 	return s.ResolveLocalNativeOperation(ctx, desc, revision, id, func(ctx context.Context, req LocalNativeRecoveryRequest) (Binding, error) {
 		op := req.Operation
+		if grant.Operation == "herdr-recover" {
+			return s.verifyHerdrStopRecovery(ctx, desc, revision, grant, op, observer, lock, authorize)
+		}
 		if len(op.Effects) == 0 || op.Execution == nil || (op.Execution.Operation != "reconcile" && op.Execution.Operation != "stop") ||
 			op.Execution.WorkloadID != grant.WorkloadID || op.Revision != revision || !authorize() {
 			return Binding{}, errRecoveryUnverified

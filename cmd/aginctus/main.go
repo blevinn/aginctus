@@ -17,6 +17,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) >= 3 && os.Args[1] == "internal" && os.Args[2] == "gateway-protected-republish" {
+		os.Exit(runProtectedGatewayRepublish(os.Args[3:]))
+	}
+	if len(os.Args) >= 3 && os.Args[1] == "internal" && os.Args[2] == "gateway-protected-carry-forward" {
+		os.Exit(runProtectedGatewayCarryForward(os.Args[3:]))
+	}
 	if len(os.Args) >= 3 && os.Args[1] == "internal" && os.Args[2] == "gateway-protected-remove" {
 		os.Exit(runProtectedGatewayRemove(os.Args[3:]))
 	}

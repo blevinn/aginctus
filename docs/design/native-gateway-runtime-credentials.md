@@ -191,3 +191,33 @@ stay journaled and blocked. Root discard is not OAuth or application-state
 revocation: independently quiesce use and verify root-local data is disposable.
 Existing delivery evidence is retained and cannot authorize a new incarnation;
 recreation and credential restaging are separate operations, not automatic.
+
+### Unchanged gateway across accepted revisions
+
+The administrator-only carry-forward role requires an exact new placement grant,
+separate gateway-carry-forward execution grant, and private exports of the
+immediate parent revision envelope and canonical candidate. The authenticated
+current parent ID and candidate digest validate these exports. The entire gateway
+spec must be identical. Revalidate marked image provenance, reviewed metadata,
+physical attachments and both guest incarnations. The independently administered
+current credential source must match actual file contents. Write immutable
+successor image/metadata records and publish the revision-specific delivery
+receipt last; no guest or Incus resource is mutated. Historical evidence stays
+intact. This is not a migration or rotation; image, topology, credential version
+or running-intent changes require separate operations. No registry fallback.
+
+### Explicit same-intent full-pair reinstantiation
+
+After separately authorized graceful stop, ordered root removal and stopped
+provisioning of both replacement guests, the administrator may explicitly
+republish under a distinct gateway-republish grant. Select the prior and new
+pair creation timestamps and retained database volume creation timestamp;
+confirm reinstantiation. The current root-administered source remains the
+credential authority for the same accepted version. No rotation is inferred;
+keep password, master and salt values unchanged and verify authenticated
+restart and data retention. Refuse either old incarnation, a newer database
+volume, unknown ownership or any existing destination files. Publish a
+nonsecret immutable incarnation-specific receipt after verified readback;
+all older receipts remain historical. Normal publication never authorizes
+replacement merely from a stale receipt. No single-service image upgrade,
+root removal, volume creation or startup occurs in this operation.

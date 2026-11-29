@@ -137,8 +137,13 @@ evidence run, not a restriction on ordinary authorized development tests.
 
 The JSON report records the revision and lock digest, per-fixture derivation
 and output, validated receipts, outcome and observed freshness. Progress
-and build diagnostics go to stderr, not the JSON report. No raw logs are
-retained by this command. A cache hit is a successful derivation result
+and build diagnostics go to stderr, not the JSON report. Each managed CLI run
+also saves the same bounded JSON in the worktree's private
+`.vm-harness-results/managed-<run-id>/managed-report.json` and prints the path
+on stderr. A retention failure returns nonzero. Raw logs are not retained;
+these copies do not establish independent host teardown or worker admission.
+Remove old managed report directories as needed; no automatic pruning of
+other worktrees or Nix store objects is performed. A cache hit is a successful derivation result
 but remains freshness-unverified; only observed matching test-driver log
 markers support a fresh-run observation. The standalone and independent
 recovery results are associated with the evaluated derivation; the recovery
