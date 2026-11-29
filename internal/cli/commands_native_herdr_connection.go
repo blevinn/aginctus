@@ -9,7 +9,15 @@ import (
 	clioutput "github.com/blevinn/aginctus/internal/cli/output"
 	"github.com/blevinn/aginctus/internal/nativelifecycle"
 	"github.com/spf13/cobra"
+	"github.com/blevinn/aginctus/pkg/api"
 )
+
+type nativeHerdrConnectionDocument struct {
+	api.TypeMeta
+	OperationID string `json:"operationId"`
+	Connected bool `json:"connected"`
+	Detached bool `json:"detached,omitempty"`
+}
 
 func registerNativeHerdrConnection(state *cobra.Command, out io.Writer, format func()(clioutput.Format,error),project,id *string) {
 	var workload, revision, wg, hg, wt, ht, vt string
@@ -21,7 +29,7 @@ func registerNativeHerdrConnection(state *cobra.Command, out io.Writer, format f
 			for i,s:=range []string{wt,ht,vt}{t,err:=time.Parse(time.RFC3339Nano,s);if err!=nil||t.IsZero(){return errors.New("exact creation timestamps required")};timestamps[i]=t}
 			op,err:=nativelifecycle.ConnectInstalledHerdr(cmd.Context(),os.Getenv("AGINCTUS_RESTRICTED_READ_CONFIG"),wg,hg,*project,*id,revision,workload,timestamps[0],timestamps[1],timestamps[2])
 			if op==""&&err!=nil{return err}
-			return errors.Join(err,clioutput.WriteStructured(out,f,map[string]any{"operationId":op,"connected":err==nil}))
+			return errors.Join(err,clioutput.WriteStructured(out,f,nativeHerdrConnectionDocument{TypeMeta: api.NewTypeMeta("NativeHerdrConnectionResult"), OperationID: op, Connected: err==nil}))
 		}}
 	cmd.Flags().StringVar(&workload,"workload","","Exact selected workload ID")
 	cmd.Flags().StringVar(&revision,"expect","","Current accepted revision")
