@@ -470,6 +470,54 @@ pkgs.testers.runNixOSTest {
             sql = (f"incus exec {pg} {gateway_scope} --disable-stdin -- env PGPASSFILE=/run/aginctus/gateway/postgres.pgpass"
                    " psql -X -w -v ON_ERROR_STOP=1 -d 'host=127.0.0.1 user=litellm dbname=litellm require_auth=scram-sha-256' -tAc ")
             machine.succeed(sql + shlex.quote("CREATE TABLE wave1_retention (value integer); INSERT INTO wave1_retention VALUES (42)"))
+            # Promote an unrelated name change, independently authorize the
+            # successor and preserve the original envelope and evidence.
+            previous = revisions[1]
+            parent_candidate = json.loads(machine.succeed(f"cat {operator_dir}/candidate-1.json"))
+            save(private + "/gateway-parent-revision.json", previous)
+            save(private + "/gateway-parent-candidate.json", parent_candidate)
+            next_candidate = json.loads(compact(parent_candidate))
+            next_candidate["environment"]["name"] = "testing-successor"
+            save(f"{operator_dir}/candidate-1.json", next_candidate)
+            machine.succeed(f"chown stateoperator {operator_dir}/candidate-1.json")
+            save(private + "/gateway-promotion.json", {"apiVersion": "aginctus.dev/project-promotion-policy/v1alpha1",
+                 "grants": [{**grants[1], "expectedId": previous["id"], "candidateDigest": hashlib.sha256(compact(next_candidate).encode()).hexdigest()}]})
+            machine.succeed(f"incus file push {private}/gateway-promotion.json environment-state-service/etc/aginctus/promotion.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            revisions[1] = json.loads(machine.succeed(state_command(1, "promoter", "promote --expect " + previous["id"])))
+            assert revisions[1]["parentId"] == previous["id"]
+            historical = machine.succeed(f"sha256sum {gateway_dir}/delivery.json {gateway_dir}/{previous['id']}-*-runtime.json")
+            carry = command + "carry-forward" + args + f" {private}/gateway-parent-revision.json {private}/gateway-parent-candidate.json"
+            successor_grant = {**gateway_grant, "revisionId": revisions[1]["id"]}
+            save(grant_file, successor_grant)
+            compose(gateway_dir + "/credentials.json", {**shape, "grant": successor_grant}, secret_files)
+            machine.fail(carry)  # Predecessor grants do not authorize the successor.
+            successor_policy = [{"peerSha256": fingerprint("member"), **binding, "environmentId": gateway_env,
+                                 "revisionId": revisions[1]["id"], "workloadId": "gateway-credentials", "operation": f"gateway-{op}"}
+                                for op in ("carry-forward", "start", "stop", "deliver", "inspect")]
+            save(private + "/gateway-successor-policy.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": successor_policy})
+            machine.succeed(f"incus file push {private}/gateway-successor-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            save(private + "/gateway-wrong-parent.json", revisions[0])
+            machine.fail(command + "carry-forward" + args + f" {private}/gateway-wrong-parent.json {private}/gateway-parent-candidate.json")
+            changed_parent = json.loads(compact(parent_candidate))
+            changed_parent["gateway"]["credentialVersion"] = "wrong-version"
+            save(private + "/gateway-wrong-candidate.json", changed_parent)
+            machine.fail(command + "carry-forward" + args + f" {private}/gateway-parent-revision.json {private}/gateway-wrong-candidate.json")
+            compose(gateway_dir + "/credentials.json", {**shape, "grant": successor_grant}, {**secret_files, "masterKey": "saltKey"})
+            machine.fail(carry)  # Independently bound values must match guest files.
+            compose(gateway_dir + "/credentials.json", {**shape, "grant": successor_grant}, secret_files)
+            conflicting = f"{gateway_dir}/{revisions[1]['id']}-postgres.json"
+            machine.succeed(f"cp {gateway_dir}/{previous['id']}-postgres.json {conflicting}")
+            machine.fail(carry)  # A conflicting successor record is not overwritten.
+            machine.succeed(f"cmp {gateway_dir}/{previous['id']}-postgres.json {conflicting}", f"rm {conflicting}")
+            assert json.loads(machine.succeed(carry, timeout=180))["carriedForward"]
+            assert json.loads(machine.succeed(carry, timeout=180))["carriedForward"]
+            assert not json.loads(machine.succeed(command + "start" + args, timeout=320))["result"].get("started")
+            assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
+            assert machine.succeed(f"sha256sum {gateway_dir}/delivery.json {gateway_dir}/{previous['id']}-*-runtime.json") == historical
+            assert [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip() for name in (pg, llm)] == incarnations
+            gateway_grant = successor_grant
+            stop_grant = {**stop_grant, "revisionId": revisions[1]["id"]}
+            machine.succeed(f"cp {private}/gateway-successor-policy.json {private}/gateway-stop-policy.json")
             stopped_pair = json.loads(machine.succeed(stop + stop_args, timeout=150))
             assert stopped_pair["result"]["changed"] == [llm, pg]
             assert not json.loads(machine.succeed(stop + stop_args))["result"].get("changed")
@@ -543,6 +591,78 @@ pkgs.testers.runNixOSTest {
             machine.fail(f"incus info {pg} {gateway_scope}")
             machine.succeed(f"incus storage volume show default {volume} {gateway_scope}")
             machine.fail(command + "publish" + args)  # Old receipt cannot authorize recreation.
+            with subtest("explicit full-pair reinstantiation"):
+                volume_at = machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{volume}?project={gateway_project}' | jq -er '.created_at'").strip()
+                republish = command + "republish" + args
+                def republish_args(old, new, vol=volume_at):
+                    return " " + " ".join(map(shlex.quote, [*old, *new, vol])) + " --confirm-reinstantiation"
+                machine.fail(republish + republish_args(incarnations, incarnations))
+                successor_policy += [{**stop_grant, "operation": op} for op in ("gateway-provision", "gateway-republish", "gateway-remove-litellm", "gateway-remove-postgres")]
+                save(private + "/gateway-reinstantiation-policy.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": successor_policy})
+                machine.succeed(f"incus file push {private}/gateway-reinstantiation-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                before_receipts = machine.succeed(f"sha256sum {gateway_dir}/delivery.json {gateway_dir}/{revisions[1]['id']}-delivery.json")
+                for cycle in range(2):
+                    created = json.loads(machine.succeed(command + "provision" + args, timeout=180))
+                    actions = [effect["effect"]["action"] for effect in created["result"]["native"]["effects"]]
+                    assert actions == ["create", "create"], actions
+                    new = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip() for name in (pg, llm)]
+                    assert new[0] != incarnations[0] and new[1] != incarnations[1]
+                    machine.fail(carry)  # Predecessor evidence cannot adopt replaced guests.
+                    machine.fail(command + "publish" + args)  # Stale delivery is never adopted.
+                    save(private + "/gateway-no-republish.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": [entry for entry in successor_policy if entry["operation"] != "gateway-republish"]})
+                    machine.succeed(f"incus file push {private}/gateway-no-republish.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                    machine.fail(republish + republish_args(incarnations, new))
+                    machine.succeed(f"incus file push {private}/gateway-reinstantiation-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                    machine.fail(republish + republish_args(incarnations, new, "2000-01-01T00:00:00Z"))
+                    machine.fail(republish + republish_args(["2000-01-01T00:00:00Z", incarnations[1]], new))
+                    machine.fail(republish + republish_args(incarnations, [incarnations[0], new[1]]))
+                    machine.succeed(f"incus storage volume set default {volume} user.aginctus.environment-id=11111111-1111-4111-8111-111111111111 {gateway_scope}")
+                    machine.fail(republish + republish_args(incarnations, new))  # Foreign storage is never adopted.
+                    machine.succeed(f"incus storage volume set default {volume} user.aginctus.environment-id={gateway_env} {gateway_scope}")
+                    receipt = json.loads(machine.succeed(republish + republish_args(incarnations, new), timeout=180))["receipt"]
+                    assert receipt["verified"]
+                    assert json.loads(machine.succeed(republish + republish_args(incarnations, new), timeout=180))["receipt"] == receipt
+                    assert json.loads(machine.succeed(command + "start" + args, timeout=320))["result"]["ready"] == [pg, llm]
+                    assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
+                    assert machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{volume}?project={gateway_project}' | jq -er '.created_at'").strip() == volume_at
+                    assert machine.succeed(f"sha256sum {gateway_dir}/delivery.json {gateway_dir}/{revisions[1]['id']}-delivery.json") == before_receipts
+                    if cycle == 0:
+                        identities = {}
+                        for role, name in (("postgres", pg), ("litellm", llm)):
+                            detail = json.loads(machine.succeed(f"incus query '/1.0/instances/{name}?project={gateway_project}'"))
+                            identities[role] = (detail["config"]["volatile.uuid"], detail["created_at"])
+                        machine.succeed(stop + " " + " ".join(map(shlex.quote, new)), timeout=150)
+                        machine.succeed(removal("litellm"), timeout=180)
+                        machine.succeed(removal("postgres"), timeout=180)
+                        incarnations = new
+                # Carry the currently selected per-incarnation receipt to a
+                # further successor, keeping every earlier receipt immutable.
+                predecessor = revisions[1]
+                previous_candidate = next_candidate
+                save(private + "/reinstated-parent-revision.json", predecessor)
+                save(private + "/reinstated-parent-candidate.json", previous_candidate)
+                next_candidate = json.loads(compact(previous_candidate))
+                next_candidate["environment"]["name"] = "testing-successor-again"
+                save(f"{operator_dir}/candidate-1.json", next_candidate)
+                machine.succeed(f"chown stateoperator {operator_dir}/candidate-1.json")
+                save(private + "/reinstated-promotion.json", {"apiVersion": "aginctus.dev/project-promotion-policy/v1alpha1",
+                     "grants": [{**grants[1], "expectedId": predecessor["id"], "candidateDigest": hashlib.sha256(compact(next_candidate).encode()).hexdigest()}]})
+                machine.succeed(f"incus file push {private}/reinstated-promotion.json environment-state-service/etc/aginctus/promotion.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                revisions[1] = json.loads(machine.succeed(state_command(1, "promoter", "promote --expect " + predecessor["id"])))
+                receipts_before = machine.succeed(f"sha256sum {gateway_dir}/{predecessor['id']}-delivery*.json")
+                gateway_grant = {**gateway_grant, "revisionId": revisions[1]["id"]}
+                save(grant_file, gateway_grant)
+                compose(gateway_dir + "/credentials.json", {**shape, "grant": gateway_grant}, secret_files)
+                successor_policy = [{**entry, "revisionId": revisions[1]["id"]} for entry in successor_policy]
+                save(private + "/reinstated-successor-policy.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": successor_policy})
+                machine.succeed(f"incus file push {private}/reinstated-successor-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                carry_again = command + "carry-forward" + args + f" {private}/reinstated-parent-revision.json {private}/reinstated-parent-candidate.json"
+                assert json.loads(machine.succeed(carry_again, timeout=180))["carriedForward"]
+                assert json.loads(machine.succeed(carry_again, timeout=180))["carriedForward"]
+                assert json.loads(machine.succeed(command + "start" + args, timeout=320))["result"]["ready"] == [pg, llm]
+                assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
+                assert machine.succeed(f"sha256sum {gateway_dir}/{predecessor['id']}-delivery*.json") == receipts_before
+                machine.fail(f"grep -E 'sin6?_port=htons\\((53|443)\\)' {private}/gateway-connect.trace")
     machine.fail(state_command(0, "promoter", "promote --expect genesis"))
     save(private + "/execution.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": [
         {"peerSha256": fingerprint("promoter"), **binding, "environmentId": descriptors[0]["id"],
@@ -732,6 +852,37 @@ pkgs.testers.runNixOSTest {
         machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(instance_at), "2000-01-01T00:00:00Z")))
         machine.fail(state_command(0, "promoter", stop.replace(shlex.quote(volume_at), "2000-01-01T00:00:00Z")))
         machine.fail(state_command(0, "promoter", remove))
+        with subtest("recover an interrupted acknowledged Herdr stop"):
+            recover_grant = {**herdr_grant, "operation": "herdr-recover"}
+            save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [stop_grant, herdr_grant, ordinary]})
+            machine.succeed(f"incus file push {herdr_policy} {target}")
+            def herdr_step(name, **fields):
+                body = {"apiVersion": "aginctus.dev/project-native-execution/v1alpha1", "step": name,
+                        "revision": revisions[0], "workloadId": "herdr-client", "operation": "herdr-stop", **fields}
+                return coordination + " --data-binary " + shlex.quote(compact(body))
+            attempt = json.loads(machine.succeed(herdr_step("acquire")))["id"]
+            recover_herdr = herdr_inspect + " " + attempt + " --recover"
+            machine.fail(state_command(0, "member", recover_herdr))  # Inspection is not recovery authority.
+            save(herdr_policy, {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": ops + [stop_grant, herdr_grant, ordinary, recover_grant]})
+            machine.succeed(f"incus file push {herdr_policy} {target}")
+            machine.fail(state_command(0, "member", recover_herdr))  # Active writer and missing task.
+            machine.succeed(herdr_step("begin", id=attempt, action="stop", sequence=1))
+            machine.fail(state_command(0, "member", recover_herdr))  # Unacknowledged effect.
+            herdr_update = shlex.quote("/1.0/instances/fixture-herdr/state?project=${project}")
+            submitted = json.loads(machine.succeed(f"{daemon}{herdr_update} -X PUT -d '{{\"action\":\"stop\",\"force\":true}}'"))
+            task = submitted["operation"].split("?")[0]
+            assert task.startswith("/1.0/operations/")
+            machine.succeed(herdr_step("submitted", id=attempt, sequence=1, daemonOperationId=task.rsplit("/", 1)[1]),
+                            f"{daemon}{task}/wait?project=${project} | jq -e '.metadata.status == \"Success\"'",
+                            herdr_step("applied", id=attempt, sequence=1))
+            machine.fail(state_command(0, "member", recover_herdr))  # A live session retains writer exclusion.
+            machine.succeed(guest + " systemctl restart aginctus-project-state.service")
+            result = json.loads(machine.succeed(state_command(0, "member", recover_herdr)))
+            assert result["recovered"] and result["operationId"] == attempt
+            assert machine.succeed(f"incus query '/1.0/storage-pools/default/volumes/custom/{state_volume}?project=${project}' | jq -er '.created_at'").strip() == volume_at
+            restarted = json.loads(machine.succeed(state_command(0, "promoter", "reconcile " + select), timeout=90))
+            assert [effect["effect"]["action"] for effect in restarted["result"]["native"]["effects"]] == ["start"]
+            assert machine.succeed("incus exec fixture-herdr --project ${project} -- cat /var/lib/aginctus/state/system/wave2-marker").strip() == "retained-marker"
         stopped_herdr = json.loads(machine.succeed(state_command(0, "promoter", stop), timeout=90))
         assert [effect["effect"]["action"] for effect in stopped_herdr["result"]["native"]["effects"]] == ["stop"]
         assert not json.loads(machine.succeed(state_command(0, "promoter", stop)))["result"]["native"]["effects"]
@@ -821,10 +972,32 @@ pkgs.testers.runNixOSTest {
         machine.fail(domain_step("submitted", id=attempt, sequence=1, daemonOperationId="ffffffff-ffff-4fff-8fff-ffffffffffff"))
         machine.succeed(domain_step("applied", id=attempt, sequence=1))
         machine.succeed(domain_step("finish", id=attempt, sequence=1, succeeded=True))
-        attempt = json.loads(machine.succeed(domain_step("acquire")))["id"]
-        machine.succeed(domain_step("begin", id=attempt, action="deliver", sequence=1))
-        install_domain_policy([])
-        machine.fail(domain_step("check", id=attempt, sequence=1))
+        if startup:
+            # Exercise a partial destination last: an uncertain delivery must
+            # retain its journal fence rather than be repaired or overwritten.
+            install_domain_policy(successor_policy)
+            stop = command + "stop" + args
+            remove = command + "remove" + args
+            current = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip() for name in (pg, llm)]
+            identities = {}
+            for role, name in (("postgres", pg), ("litellm", llm)):
+                detail = json.loads(machine.succeed(f"incus query '/1.0/instances/{name}?project={gateway_project}'"))
+                identities[role] = (detail["config"]["volatile.uuid"], detail["created_at"])
+            machine.succeed(stop + " " + " ".join(map(shlex.quote, current)), timeout=150)
+            machine.succeed(removal("litellm"), timeout=180)
+            machine.succeed(removal("postgres"), timeout=180)
+            machine.succeed(command + "provision" + args, timeout=180)
+            new = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip() for name in (pg, llm)]
+            machine.succeed(f"printf synthetic-partial >{private}/partial-marker",
+                            f"incus file push --create-dirs {private}/partial-marker {pg}/run/aginctus/partial-marker {gateway_scope}")
+            machine.fail(republish + republish_args(current, new))
+            machine.succeed(f"incus file pull {pg}/run/aginctus/partial-marker {private}/partial-readback {gateway_scope}",
+                            f"cmp {private}/partial-marker {private}/partial-readback")
+        else:
+            attempt = json.loads(machine.succeed(domain_step("acquire")))["id"]
+            machine.succeed(domain_step("begin", id=attempt, action="deliver", sequence=1))
+            install_domain_policy([])
+            machine.fail(domain_step("check", id=attempt, sequence=1))
         install_domain_policy([deliver])
         machine.succeed(guest + " systemctl restart aginctus-project-state.service")
         machine.wait_until_succeeds(member_read + " | grep -x 200", timeout=30)
