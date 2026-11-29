@@ -241,3 +241,22 @@ this is not cross-tenant confidentiality or public exposure. Scoped workload
 keys, not relay source IP, authorize inference. No admin API, arbitrary target,
 CONNECT, redirect or provider access is granted. Do not activate in production
 until installed VM denial, identity and application tests pass.
+
+### Installed model registration and temporary key administration
+
+Direct root-only model-register, key-issue and key-revoke roles require separate
+exact gateway execution grants, current protected placement, verified credential
+receipt and running pair. Fixed guest code calls the pinned LiteLLM loopback API;
+the master is never sent over the workload relay. Initial model registration
+supports an explicit OpenAI Responses source and separately supplied private
+provider-key file; no arbitrary URL, overwrite, provider request or Go/OAuth
+activation. Key issuance selects one accepted workload and registered alias,
+uses the existing reviewed one-hour, one-dollar, one-concurrent, five-RPM
+and inference-route contract, and verifies returned expiry/budget/model scope.
+Persist a nonsecret alias intent before submission and retain the secret only
+in the root-owned protected store (including a failed scope check). Revocation
+requires exact saved identity, confirmed deletion and 401/403 before discarding
+the local key. Uncertain operations block the writer, not automatic retries.
+A key remains billable authority; no provider use is authorized by this path.
+Native OpenCode Go selective header hook, OAuth and workload delivery are
+separate; do not claim provider inference or complete recovery.

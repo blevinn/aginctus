@@ -17,6 +17,13 @@ import (
 )
 
 func main() {
+	if len(os.Args)>=3 && os.Args[1]=="internal"{
+		switch os.Args[2]{
+		case "gateway-protected-model-register":os.Exit(runProtectedGatewayAdmin(os.Args[3:],"model-register"))
+		case "gateway-protected-key-issue":os.Exit(runProtectedGatewayAdmin(os.Args[3:],"key-issue"))
+		case "gateway-protected-key-revoke":os.Exit(runProtectedGatewayAdmin(os.Args[3:],"key-revoke"))
+		}
+	}
 	if len(os.Args)>=3 && os.Args[1]=="internal" && os.Args[2]=="gateway-relay-preflight" {os.Exit(runGatewayRelay(os.Args[3:],true))}
 	if len(os.Args)>=3 && os.Args[1]=="serve" && os.Args[2]=="gateway-relay" {os.Exit(runGatewayRelay(os.Args[3:],false))}
 	if len(os.Args) >= 3 && os.Args[1] == "internal" && os.Args[2] == "gateway-protected-republish" {
