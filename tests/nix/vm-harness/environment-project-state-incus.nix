@@ -470,6 +470,54 @@ pkgs.testers.runNixOSTest {
             sql = (f"incus exec {pg} {gateway_scope} --disable-stdin -- env PGPASSFILE=/run/aginctus/gateway/postgres.pgpass"
                    " psql -X -w -v ON_ERROR_STOP=1 -d 'host=127.0.0.1 user=litellm dbname=litellm require_auth=scram-sha-256' -tAc ")
             machine.succeed(sql + shlex.quote("CREATE TABLE wave1_retention (value integer); INSERT INTO wave1_retention VALUES (42)"))
+            # Promote an unrelated name change, independently authorize the
+            # successor and preserve the original envelope and evidence.
+            previous = revisions[1]
+            parent_candidate = json.loads(machine.succeed(f"cat {operator_dir}/candidate-1.json"))
+            save(private + "/gateway-parent-revision.json", previous)
+            save(private + "/gateway-parent-candidate.json", parent_candidate)
+            next_candidate = json.loads(compact(parent_candidate))
+            next_candidate["environment"]["name"] = "testing-successor"
+            save(f"{operator_dir}/candidate-1.json", next_candidate)
+            machine.succeed(f"chown stateoperator {operator_dir}/candidate-1.json")
+            save(private + "/gateway-promotion.json", {"apiVersion": "aginctus.dev/project-promotion-policy/v1alpha1",
+                 "grants": [{**grants[1], "expectedId": previous["id"], "candidateDigest": hashlib.sha256(compact(next_candidate).encode()).hexdigest()}]})
+            machine.succeed(f"incus file push {private}/gateway-promotion.json environment-state-service/etc/aginctus/promotion.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            revisions[1] = json.loads(machine.succeed(state_command(1, "promoter", "promote --expect " + previous["id"])))
+            assert revisions[1]["parentId"] == previous["id"]
+            historical = machine.succeed(f"sha256sum {gateway_dir}/delivery.json {gateway_dir}/{previous['id']}-*-runtime.json")
+            carry = command + "carry-forward" + args + f" {private}/gateway-parent-revision.json {private}/gateway-parent-candidate.json"
+            successor_grant = {**gateway_grant, "revisionId": revisions[1]["id"]}
+            save(grant_file, successor_grant)
+            compose(gateway_dir + "/credentials.json", {**shape, "grant": successor_grant}, secret_files)
+            machine.fail(carry)  # Predecessor grants do not authorize the successor.
+            successor_policy = [{"peerSha256": fingerprint("member"), **binding, "environmentId": gateway_env,
+                                 "revisionId": revisions[1]["id"], "workloadId": "gateway-credentials", "operation": f"gateway-{op}"}
+                                for op in ("carry-forward", "start", "stop", "deliver", "inspect")]
+            save(private + "/gateway-successor-policy.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": successor_policy})
+            machine.succeed(f"incus file push {private}/gateway-successor-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            save(private + "/gateway-wrong-parent.json", revisions[0])
+            machine.fail(command + "carry-forward" + args + f" {private}/gateway-wrong-parent.json {private}/gateway-parent-candidate.json")
+            changed_parent = json.loads(compact(parent_candidate))
+            changed_parent["gateway"]["credentialVersion"] = "wrong-version"
+            save(private + "/gateway-wrong-candidate.json", changed_parent)
+            machine.fail(command + "carry-forward" + args + f" {private}/gateway-parent-revision.json {private}/gateway-wrong-candidate.json")
+            compose(gateway_dir + "/credentials.json", {**shape, "grant": successor_grant}, {**secret_files, "masterKey": "saltKey"})
+            machine.fail(carry)  # Independently bound values must match guest files.
+            compose(gateway_dir + "/credentials.json", {**shape, "grant": successor_grant}, secret_files)
+            conflicting = f"{gateway_dir}/{revisions[1]['id']}-postgres.json"
+            machine.succeed(f"cp {gateway_dir}/{previous['id']}-postgres.json {conflicting}")
+            machine.fail(carry)  # A conflicting successor record is not overwritten.
+            machine.succeed(f"cmp {gateway_dir}/{previous['id']}-postgres.json {conflicting}", f"rm {conflicting}")
+            assert json.loads(machine.succeed(carry, timeout=180))["carriedForward"]
+            assert json.loads(machine.succeed(carry, timeout=180))["carriedForward"]
+            assert not json.loads(machine.succeed(command + "start" + args, timeout=320))["result"].get("started")
+            assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
+            assert machine.succeed(f"sha256sum {gateway_dir}/delivery.json {gateway_dir}/{previous['id']}-*-runtime.json") == historical
+            assert [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip() for name in (pg, llm)] == incarnations
+            gateway_grant = successor_grant
+            stop_grant = {**stop_grant, "revisionId": revisions[1]["id"]}
+            machine.succeed(f"cp {private}/gateway-successor-policy.json {private}/gateway-stop-policy.json")
             stopped_pair = json.loads(machine.succeed(stop + stop_args, timeout=150))
             assert stopped_pair["result"]["changed"] == [llm, pg]
             assert not json.loads(machine.succeed(stop + stop_args))["result"].get("changed")
