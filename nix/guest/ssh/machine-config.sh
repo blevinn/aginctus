@@ -4,7 +4,7 @@ set -euo pipefail
 # Managed Herdr SSH machine connection. Network addresses and generations
 # are validated by the Aginctus host CLI before reaching this helper.
 usage() {
-  echo "usage: aginctus-ssh-machine-config reconcile|inspect <alias> <ipv4> <generation>" >&2
+  echo "usage: aginctus-ssh-machine-config reconcile|inspect|remove <alias> <ipv4> <generation>" >&2
   exit 2
 }
 [[ $# -eq 4 ]] || usage
@@ -13,7 +13,7 @@ alias=$2
 address=$3
 generation=$4
 
-[[ "$action" == inspect || "$action" == reconcile ]] || usage
+[[ "$action" == inspect || "$action" == reconcile || "$action" == remove ]] || usage
 [[ "$alias" =~ ^aginctus-[a-zA-Z0-9_-]+$ ]] || usage
 [[ "$generation" =~ ^[1-9][0-9]*$ ]] || usage
 [[ "$address" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage
@@ -49,6 +49,7 @@ fi
 if [[ -e "$file" || -L "$file" ]]; then
   [[ -f "$file" && ! -L "$file" && "$(stat -c %u "$file")" == 0 ]] || { echo "unsafe existing machine config" >&2; exit 1; }
   [[ "$(cat "$file")" == "$expected" ]] || { echo "managed SSH config drift; explicit recovery required" >&2; exit 1; }
+  if [[ "$action" == remove ]]; then rm -- "$file"; fi
   exit 0
 fi
 [[ "$action" == reconcile ]] || exit 3

@@ -3,6 +3,7 @@ package nativelifecycle
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"reflect"
@@ -75,8 +76,16 @@ func connectionAction(command []string) string {
 			return "ssh-configure"
 		}
 	}
-	if len(command) >= 3 && command[0] == "herdr" && command[1] == "machine" && command[2] == "add" {
-		return "herdr-register"
+	if command[0] == "aginctus-ssh-client-identity" && command[1] == "ensure" { return "ssh-identity-ensure" }
+	if command[1] == "remove" || command[1] == "remove-exact" {
+		switch command[0] {
+		case "aginctus-ssh-authorize": return "ssh-revoke"
+		case "aginctus-ssh-host-trust": return "ssh-unpin"
+		case "aginctus-ssh-machine-config": return "ssh-unconfigure"
+		}
+	}
+	if len(command) >= 3 && command[0] == "herdr" && command[1] == "machine" {
+		switch command[2] { case "add": return "herdr-register"; case "remove": return "herdr-unregister" }
 	}
 	return ""
 }
@@ -106,7 +115,11 @@ func verifyConnectionGuest(i *api.Instance, project, name, fingerprint string, a
 // authorization, strict host pin and saved machine registration. The actual
 // caller's restricted Incus transport is the only guest-exec authority.
 // No default-project fallback, host shell, private-key export or auto-rotation.
-func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, herdrGrantPath, project, id, revision, workloadID string, workloadAt, herdrAt, volumeAt time.Time) (operationID string, err error) {
+func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, herdrGrantPath, project, id, revision, workloadID string, workloadAt, herdrAt, volumeAt time.Time, bootstrap, detach bool) (operationID string, err error) {
+	if bootstrap && detach { return "", errConnectionUnverified }
+	operation := "herdr-connect"
+	if bootstrap { operation = "herdr-connect-bootstrap" }
+	if detach { operation = "herdr-disconnect" }
 	wg, err := environment.ReadWorkloadHostGrant(workloadGrantPath)
 	if err != nil { return "", errConnectionUnverified }
 	hg, err := environment.ReadWorkloadHostGrant(herdrGrantPath)
@@ -121,7 +134,7 @@ func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, h
 	sdk, err := environment.OpenExplicitRestrictedIncusProject(ctx, operator.Connection())
 	if err != nil { return "", errConnectionUnverified }
 	defer sdk.Disconnect()
-	session, c, closeReads, err := environment.OpenProjectExecution(ctx, operator, project, id, revision, workloadID, "herdr-connect")
+	session, c, closeReads, err := environment.OpenProjectExecution(ctx, operator, project, id, revision, workloadID, operation)
 	if err != nil { return "", err }
 	defer closeReads()
 	operationID = session.ID()
@@ -194,9 +207,80 @@ func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, h
 			if client!=hg.Instance || name!=wg.Instance || logical!=workloadID{return errConnectionUnverified}
 			return guard(ctx)
 		}}
+	if detach { return operationID, disconnectHerdr(ctx, target, exec) }
+	// Mount verification precedes identity inspection or creation. An absent
+	// manifest is not implicit authority to regenerate a key.
+	if _, _, err := exec(ctx,hg.Instance,"","mountpoint","-q","/var/lib/aginctus/state/system"); err != nil { return operationID, errConnectionUnverified }
+	if _, _, err := exec(ctx,hg.Instance,"","mountpoint","-q","/var/lib/aginctus/ssh"); err != nil { return operationID, errConnectionUnverified }
+	if _, status, err := exec(ctx,hg.Instance,"","aginctus-ssh-client-identity","inspect"); err != nil {
+		if !bootstrap || status != 3 { return operationID, errConnectionUnverified }
+		raw, _, err := exec(ctx,hg.Instance,"","aginctus-ssh-client-identity","ensure")
+		if err != nil { return operationID, errConnectionUnverified }
+		if _, err := herdrops.ParsePublicIdentity(raw); err != nil { return operationID, errConnectionUnverified }
+	}
 	if err := herdrops.AuthorizeTarget(ctx,target,actions); err != nil { return operationID, errConnectionUnverified }
 	if err := herdrops.RegisterTarget(ctx,target,actions,func(ctx context.Context)error{return herdrops.PinTarget(ctx,target,actions)}); err != nil {
 		return operationID, errConnectionUnverified
 	}
+	if _, err := remoteWorkspaceCount(ctx,target,exec); err != nil { return operationID, err }
 	return operationID, guard(ctx)
+}
+
+func remoteWorkspaceCount(ctx context.Context, target herdrops.ConnectionTarget, exec herdrops.GuestExec) (int,error) {
+	raw,_,err := exec(ctx,target.ClientName,"","herdr","--machine",target.WorkloadName,"workspace","list")
+	if err != nil { return 0, errConnectionUnverified }
+	var response struct { Result struct { Type string; Workspaces []json.RawMessage } }
+	if json.Unmarshal([]byte(raw), &response) != nil || response.Result.Type != "workspace_list" || response.Result.Workspaces == nil { return 0, errConnectionUnverified }
+	return len(response.Result.Workspaces),nil
+}
+
+// Detach is explicit and only allowed after the operator has quiesced remote
+// work. A zero-workspace observation does not attest to unrelated SSH sessions.
+func disconnectHerdr(ctx context.Context, target herdrops.ConnectionTarget, exec herdrops.GuestExec) error {
+	client, alias := target.ClientName,target.WorkloadName
+	identity,_,err := exec(ctx,client,"","aginctus-ssh-client-identity","inspect")
+	if err != nil { return errConnectionUnverified }
+	key,err := herdrops.ParsePublicIdentity(identity)
+	if err != nil { return errConnectionUnverified }
+	generation := strings.TrimPrefix(strings.Fields(key)[2],"aginctus:")
+	installed,_,err := exec(ctx,alias,"","aginctus-ssh-authorize","inspect","agent")
+	if err != nil || herdrops.VerifyManagedAuthorization(key,installed) != nil { return errConnectionUnverified }
+	raw,_,err := exec(ctx,alias,"","cat","/etc/ssh/ssh_host_ed25519_key.pub")
+	if err != nil { return errConnectionUnverified }
+	hostKey,err := herdrops.ParseWorkloadHostKey(raw)
+	if err != nil { return errConnectionUnverified }
+	pinned,_,err := exec(ctx,client,"","aginctus-ssh-host-trust","inspect",alias)
+	if err != nil || strings.TrimSpace(pinned) != alias+" "+hostKey { return errConnectionUnverified }
+	raw,_,err = exec(ctx,alias,"","ip","-4","-o","addr","show","dev","eth0")
+	if err != nil { return errConnectionUnverified }
+	address,err := herdrops.ParseManagementAddress(raw)
+	if err != nil { return errConnectionUnverified }
+	if _,_,err := exec(ctx,client,"","aginctus-ssh-machine-config","inspect",alias,address,generation); err != nil { return errConnectionUnverified }
+	raw,_,err = exec(ctx,client,"","herdr","machine","list","--json")
+	if err != nil { return errConnectionUnverified }
+	var rows []struct { ID string; Label string; Target string; Session string; Enabled bool }
+	if json.Unmarshal([]byte(raw), &rows) != nil { return errConnectionUnverified }
+	profile := ""
+	for _,row := range rows {
+		if row.Label == alias {
+			if profile != "" || row.ID == "" || strings.HasPrefix(row.ID,"-") || row.Target != alias || row.Session != "default" || !row.Enabled { return errConnectionUnverified }
+			profile = row.ID
+		} else if row.Target == alias { return errConnectionUnverified }
+	}
+	if profile == "" { return errConnectionUnverified }
+	count,err := remoteWorkspaceCount(ctx,target,exec)
+	if err != nil || count != 0 { return errConnectionUnverified }
+	if _,_,err := exec(ctx,client,"","herdr","machine","remove",profile); err != nil { return errConnectionUnverified }
+	raw,_,err = exec(ctx,client,"","herdr","machine","list","--json")
+	if err != nil { return errConnectionUnverified }
+	machines,err := herdrops.ParseSavedMachines(raw)
+	if err != nil { return errConnectionUnverified }
+	for _,m := range machines { if m.Label == alias || m.SSHTarget == alias { return errConnectionUnverified } }
+	if _,_,err := exec(ctx,alias,key+"\n","aginctus-ssh-authorize","remove-exact","agent"); err != nil { return errConnectionUnverified }
+	if _,code,_ := exec(ctx,alias,"","aginctus-ssh-authorize","inspect","agent"); code != 3 { return errConnectionUnverified }
+	if _,_,err := exec(ctx,client,"","aginctus-ssh-machine-config","remove",alias,address,generation); err != nil { return errConnectionUnverified }
+	if _,code,_ := exec(ctx,client,"","aginctus-ssh-machine-config","inspect",alias,address,generation); code != 3 { return errConnectionUnverified }
+	if _,_,err := exec(ctx,client,hostKey+"\n","aginctus-ssh-host-trust","remove",alias); err != nil { return errConnectionUnverified }
+	if _,code,_ := exec(ctx,client,"","aginctus-ssh-host-trust","inspect",alias); code != 3 { return errConnectionUnverified }
+	return nil
 }

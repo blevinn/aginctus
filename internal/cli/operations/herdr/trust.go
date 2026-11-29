@@ -345,16 +345,17 @@ func ParseSavedMachines(raw string) ([]SavedHerdrMachine, error) {
 }
 
 func VerifySavedMachine(machines []SavedHerdrMachine, label, target string) (bool, error) {
+	found := false
 	for _, machine := range machines {
 		if machine.Label != label {
 			continue
 		}
-		if machine.SSHTarget != target || (machine.RemoteSession != "" && machine.RemoteSession != "default") {
+		if found || machine.SSHTarget != target || (machine.RemoteSession != "" && machine.RemoteSession != "default") {
 			return false, fmt.Errorf("herdr machine label %q conflicts with an existing profile", label)
 		}
-		return true, nil
+		found = true
 	}
-	return false, nil
+	return found, nil
 }
 
 func RegisterMachine(ctx context.Context, cfg *config.Config, id string, actions Actions) error {
@@ -492,7 +493,7 @@ type ConnectionTarget struct {
 }
 
 func (t ConnectionTarget) validate() error {
-	if t.ClientName == "" || t.ClientName == t.WorkloadName || t.WorkloadID == "" || !ManagedSSHHostAlias.MatchString(t.WorkloadName) {
+	if t.ClientName == "" || t.ClientName == t.WorkloadName || t.WorkloadID == "" || t.WorkloadName == "" {
 		return fmt.Errorf("invalid managed Herdr connection target")
 	}
 	return nil
