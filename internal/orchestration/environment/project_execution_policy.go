@@ -32,7 +32,7 @@ func (g projectExecutionGrant) valid(binding Binding) bool {
 	switch g.Operation {
 	case "gateway-deliver", "gateway-provision", "gateway-start", "gateway-stop", "gateway-carry-forward", "gateway-remove-litellm", "gateway-remove-postgres", "gateway-inspect":
 		return g.WorkloadID == "gateway-credentials"
-	case "herdr-reconcile", "herdr-bootstrap", "herdr-stop", "herdr-remove", "herdr-inspect":
+	case "herdr-reconcile", "herdr-bootstrap", "herdr-stop", "herdr-remove", "herdr-inspect", "herdr-recover":
 		return g.WorkloadID == "herdr-client"
 	case "reconcile", "stop", "remove", "recover", "inspect":
 		return true
@@ -124,7 +124,7 @@ func (g projectExecutionGrant) domainSelected(c Candidate) bool {
 		return g.WorkloadID == "gateway-credentials" && c.Gateway != nil
 	case "herdr-bootstrap":
 		return g.WorkloadID == "herdr-client" && c.Herdr != nil && c.Herdr.AllowStateBootstrap
-	case "herdr-reconcile", "herdr-stop", "herdr-remove", "herdr-inspect":
+	case "herdr-reconcile", "herdr-stop", "herdr-remove", "herdr-inspect", "herdr-recover":
 		return g.WorkloadID == "herdr-client" && c.Herdr != nil
 	default:
 		return slices.Contains(c.SelectedWorkloads, g.WorkloadID)

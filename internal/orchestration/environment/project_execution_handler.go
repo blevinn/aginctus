@@ -142,7 +142,7 @@ func (h *projectExecutionHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		_, _ = w.Write(result)
 		return
 	}
-	if req.Operation == "recover" {
+	if req.Operation == "recover" || req.Operation == "herdr-recover" {
 		if h.active != nil || h.recoveryObserver == nil || h.volume.store.recoverProjectExecution(ctx, desc, req.Revision, grant, req.ID, h.recoveryObserver, verify) != nil {
 			deny(http.StatusConflict)
 			return
@@ -223,7 +223,7 @@ func (r projectExecutionRequest) validStep() bool {
 	if r.Revision.ValidateIdentity() != nil {
 		return false
 	}
-	if r.Operation == "recover" {
+	if r.Operation == "recover" || r.Operation == "herdr-recover" {
 		return r.Step == "recover" && localEnvironmentAttemptID.MatchString(r.ID) && r.Action == "" && r.Sequence == 0 && !r.Succeeded
 	}
 	switch r.Step {
