@@ -26,7 +26,37 @@ var liteLLMAdminProgram string
 
 var adminAlias = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 var adminSource = regexp.MustCompile(`^openai/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
-var adminSecret = regexp.MustCompile(`^[!-~]{16,4096}$`)
+var adminSecretPattern = regexp.MustCompile(`^[!-~]+package gateway
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"time"
+
+	"github.com/blevinn/aginctus/internal/filestate"
+	"github.com/blevinn/aginctus/internal/orchestration/environment"
+	incus "github.com/lxc/incus/v7/client"
+	"github.com/lxc/incus/v7/shared/api"
+)
+
+//go:embed guest/litellm_admin.py
+var liteLLMAdminProgram string
+
+var adminAlias = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+var adminSource = regexp.MustCompile(`^openai/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+)
+
+func validAdminSecret(s string) bool { return len(s) >= 16 && len(s) <= 4096 && adminSecretPattern.MatchString(s) }
 var errGatewayAdmin = errors.New("protected gateway administration unverified; inspect operation before retry")
 
 type gatewayAdminReply struct {
@@ -88,7 +118,7 @@ func RegisterLocalProtectedGatewayModel(ctx context.Context,grantPath,operatorPa
 	if err!=nil{return id,errGatewayAdmin}
 	defer clear(raw)
 	key:=string(bytes.TrimSpace(raw))
-	if !adminSecret.MatchString(key)||e.adminGuard(ctx)!=nil{return id,errGatewayAdmin}
+	if !validAdminSecret(key)||e.adminGuard(ctx)!=nil{return id,errGatewayAdmin}
 	if e.session.BeginEffect(ctx,"register-model")!=nil||e.adminGuard(ctx)!=nil{return id,errGatewayAdmin}
 	reply,err:=e.adminCall(ctx,"register-model",map[string]string{"model":alias,"source":source,"key":key})
 	if err!=nil||!reply.Verified||e.adminGuard(ctx)!=nil||e.session.MarkApplied(ctx)!=nil{return id,errGatewayAdmin}
@@ -132,7 +162,7 @@ func ManageLocalProtectedGatewayKey(ctx context.Context,grantPath,operatorPath,w
 		raw,err:=filestate.ReadPrivateFile(path,8192)
 		if err!=nil{return id,alias,errGatewayAdmin}
 		defer clear(raw)
-		if json.Unmarshal(raw,&key)!=nil||key.Revision!=e.revision||key.Workload!=workload||key.Model!=model||key.Alias!=alias||!adminSecret.MatchString(key.Key){return id,alias,errGatewayAdmin}
+		if json.Unmarshal(raw,&key)!=nil||key.Revision!=e.revision||key.Workload!=workload||key.Model!=model||key.Alias!=alias||!validAdminSecret(key.Key){return id,alias,errGatewayAdmin}
 		payload["key"]=key.Key
 	} else {
 		payload["keyAlias"]=alias
@@ -145,7 +175,7 @@ func ManageLocalProtectedGatewayKey(ctx context.Context,grantPath,operatorPath,w
 	reply,err:=e.adminCall(ctx,action,payload)
 	if err!=nil{return id,alias,errGatewayAdmin}
 	if !revoke {
-		if !adminSecret.MatchString(reply.Key)||len(reply.Key)<3||reply.Key[:3]!="sk-"{return id,alias,errGatewayAdmin}
+		if !validAdminSecret(reply.Key)||len(reply.Key)<3||reply.Key[:3]!="sk-"{return id,alias,errGatewayAdmin}
 		key=protectedWorkloadKey{Revision:e.revision,Workload:workload,Model:model,Alias:alias,Key:reply.Key,Verified:reply.Verified}
 		if writeSuccessorEvidence(path,key)!=nil{return id,alias,errGatewayAdmin}
 	}
