@@ -29,7 +29,7 @@ let
   '';
 
   gatewayProvisionHelper = pkgs.writeShellScriptBin "aginctus-opencode-gateway-provision" ''
-    exec ${pkgs.python3}/bin/python3 ${opencodeGuestScripts}/provision.py
+    exec ${pkgs.python3}/bin/python3 ${opencodeGuestScripts}/provision.py "$@"
   '';
   # Root-owned, pinned source and interpreter; operator-only host
   # invocation remains separate from the guest's network capability.

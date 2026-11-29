@@ -260,3 +260,19 @@ the local key. Uncertain operations block the writer, not automatic retries.
 A key remains billable authority; no provider use is authorized by this path.
 Native OpenCode Go selective header hook, OAuth and workload delivery are
 separate; do not claim provider inference or complete recovery.
+
+### Scoped workload delivery and cleanup
+
+The direct administrator key-deliver role requires the exact accepted
+workload, restricted logical-project TLS transport, separate host grant and
+live incarnation, current verified issued key and the independently preflighted
+relay. Only the scoped key reaches the selected OpenCode helper over stdin;
+no master or provider credential is handed off. The helper verifies exact
+private files and authenticated single-alias model discovery plus anonymous
+denial through the relay. Refuse foreign/partial files and overwrites. Repeat
+exact delivery is read-only. Key-clear requires an exact confirmed revocation
+and independently rechecks 401/403 at both the protected guest and workload
+relay before removing only matching files. Retain revoked key evidence privately
+for cleanup; historical keys remain explicitly revocable after promotion or
+deselection, without granting a new workload write. No provider inference,
+new host authority, automatic key rotation or workspace readiness is implied.
