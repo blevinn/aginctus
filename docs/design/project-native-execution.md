@@ -139,3 +139,15 @@ deleted. The same scoped SDK, host attachment policy and authenticated journal
 apply. SSH/workspace detach and identity revocation are not implied by removal;
 operators must independently quiesce workspace use before teardown. Component
 recovery remains separate; no automatic replay or delegated activation.
+
+### Recovery of acknowledged Herdr stops
+
+An exact herdr-recover grant authorizes observation-only recovery of one
+acknowledged successful Herdr stop task at the current accepted revision.
+The restricted project observer must verify exact task correlation, stable
+owned stopped instance and the attached retained identity volume. A newer
+same-name instance or volume, missing observer capability, uncertain task,
+bootstrap/reconcile/removal journal or active writer denies recovery. The
+installed state operations Herdr selector supports this narrow recovery;
+gateway recovery remains unavailable. No replay, privileged observer or
+application readiness claim is introduced.

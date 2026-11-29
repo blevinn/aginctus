@@ -5,6 +5,16 @@ import "context"
 // RecoverProjectOperation requests an exact, current-revision recovery under a
 // separately administered recover grant. It submits no Incus effects.
 func RecoverProjectOperation(ctx context.Context, config RestrictedOperatorReadConfig, project, environmentID, revisionID, workloadID, operationID string) error {
+	return recoverProjectDomainOperation(ctx, config, project, environmentID, revisionID, workloadID, operationID, "recover")
+}
+
+// RecoverProjectHerdrStop requests observation-only recovery of an exact
+// acknowledged terminal Herdr stop using a separately administered grant.
+func RecoverProjectHerdrStop(ctx context.Context, config RestrictedOperatorReadConfig, project, environmentID, revisionID, operationID string) error {
+	return recoverProjectDomainOperation(ctx, config, project, environmentID, revisionID, "herdr-client", operationID, "herdr-recover")
+}
+
+func recoverProjectDomainOperation(ctx context.Context, config RestrictedOperatorReadConfig, project, environmentID, revisionID, workloadID, operationID, operation string) error {
 	if !validAcceptedHash(revisionID) || !idPattern.MatchString(environmentID) ||
 		!journalIdentifier.MatchString(workloadID) || !localEnvironmentAttemptID.MatchString(operationID) {
 		return errProjectExecutionDenied
@@ -30,7 +40,7 @@ func RecoverProjectOperation(ctx context.Context, config RestrictedOperatorReadC
 		return ErrAcceptedConflict
 	}
 	_, err = sendProjectExecution(ctx, session, projectExecutionRequest{
-		APIVersion: projectExecutionWireVersion, Step: "recover", Operation: "recover",
+		APIVersion: projectExecutionWireVersion, Step: "recover", Operation: operation,
 		ID: operationID, WorkloadID: workloadID, Revision: *rev,
 	})
 	return err

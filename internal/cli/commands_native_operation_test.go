@@ -4,16 +4,16 @@ import "testing"
 
 func TestNativeOperationSelectionSeparatesComponentAuthority(t *testing.T) {
 	for _, tc := range []struct {
-		workload string
+		workload                string
 		herdr, gateway, recover bool
-		target, inspection string
+		target, inspection      string
 	}{
 		{"worker", false, false, false, "worker", "inspect"},
 		{"herdr-client", false, false, false, "herdr-client", "inspect"},
 		{"gateway-credentials", false, false, true, "gateway-credentials", "inspect"},
 		{"", true, false, false, "herdr-client", "herdr-inspect"},
 		{"", false, true, false, "gateway-credentials", "gateway-inspect"},
-		{"", true, false, true, "", ""},
+		{"", true, false, true, "herdr-client", "herdr-inspect"},
 		{"", false, true, true, "", ""},
 		{"worker", true, false, false, "", ""},
 		{"", true, true, false, "", ""},
