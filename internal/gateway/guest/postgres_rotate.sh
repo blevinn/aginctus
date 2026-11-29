@@ -1,3 +1,4 @@
+#!/bin/sh
 # Fixed PostgreSQL 17 guest script. The new secret arrives only on stdin.
 # psql's password command computes the SCRAM verifier client-side. Never
 # interpolate a plaintext password into SQL or an external command argument.
