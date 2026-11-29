@@ -151,3 +151,15 @@ bootstrap/reconcile/removal journal or active writer denies recovery. The
 installed state operations Herdr selector supports this narrow recovery;
 gateway recovery remains unavailable. No replay, privileged observer or
 application readiness claim is introduced.
+
+### Native Herdr application connection
+
+The installed state connect-herdr role selects one accepted OpenCode container
+and the accepted Herdr client with exact workload, Herdr and state-volume
+incarnations. Both independent host grants and the restricted project SDK
+must match. A workload-specific herdr-connect execution grant coordinates the
+existing public key authorization, strict host pin, alias configuration and
+saved machine registration through fixed guest helpers. The private identity
+never leaves Herdr. Existing different trust/configuration denies; no automatic
+rotation or implicit workspace creation. Each guest mutation is journaled;
+uncertain effects remain blocked. No host mutation or delegated admin access.
