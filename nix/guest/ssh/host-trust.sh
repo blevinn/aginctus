@@ -14,7 +14,7 @@ die() {
   exit 1
 }
 if [[ $# != 2 ]]; then
-  printf 'Usage: aginctus-ssh-host-trust inspect|reconcile <alias>\n' >&2
+  printf 'Usage: aginctus-ssh-host-trust inspect|reconcile|remove <alias>\n' >&2
   exit 2
 fi
 operation="$1"
@@ -57,7 +57,7 @@ if [[ "$operation" == inspect ]]; then
   printf '%s\n' "$existing"
   exit 0
 fi
-if [[ "$operation" != reconcile ]]; then
+if [[ "$operation" != reconcile && "$operation" != remove ]]; then
   printf 'unknown operation\n' >&2
   exit 2
 fi
@@ -67,6 +67,15 @@ read -r -a key_fields <<< "$incoming"
 [[ ${#key_fields[@]} -ge 2 && "${key_fields[0]}" == ssh-ed25519 ]] || die "expected Ed25519 host key"
 [[ "${key_fields[1]}" =~ ^[A-Za-z0-9+/]+={0,2}$ ]] || die "invalid host key encoding"
 new="$alias ${key_fields[0]} ${key_fields[1]}"
+if [[ "$operation" == remove ]]; then
+  [[ "$existing" == "$new" ]] || die "existing pinned host key differs or is absent"
+  tmp="$(mktemp "$trust/.known_hosts.XXXXXXXX")"
+  trap 'rm -f "$tmp"' EXIT
+  chmod 0600 "$tmp"
+  awk -v alias="$alias" '$1 != alias' "$known" > "$tmp"
+  mv -f -- "$tmp" "$known"
+  exit 0
+fi
 if [[ -n "$existing" ]]; then
   [[ "$existing" == "$new" ]] || die "existing pinned host key differs; explicit recovery required"
   printf '%s\n' "$existing"

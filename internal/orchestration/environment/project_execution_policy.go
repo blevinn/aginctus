@@ -34,7 +34,7 @@ func (g projectExecutionGrant) valid(binding Binding) bool {
 		return g.WorkloadID == "gateway-credentials"
 	case "herdr-reconcile", "herdr-bootstrap", "herdr-stop", "herdr-remove", "herdr-inspect", "herdr-recover":
 		return g.WorkloadID == "herdr-client"
-	case "reconcile", "stop", "remove", "recover", "inspect", "herdr-connect":
+	case "reconcile", "stop", "remove", "recover", "inspect", "herdr-connect", "herdr-connect-bootstrap", "herdr-disconnect":
 		return true
 	default:
 		return false
@@ -46,6 +46,11 @@ func (g projectExecutionGrant) permits(e LocalNativeEffectRecord) bool {
 		return false
 	}
 	switch g.Operation {
+	case "herdr-disconnect":
+		return e.Action == "ssh-revoke" || e.Action == "ssh-unpin" || e.Action == "ssh-unconfigure" || e.Action == "herdr-unregister"
+	case "herdr-connect-bootstrap":
+		if e.Action == "ssh-identity-ensure" { return true }
+		fallthrough
 	case "herdr-connect":
 		return e.Action == "ssh-authorize" || e.Action == "ssh-pin" || e.Action == "ssh-configure" || e.Action == "herdr-register"
 	case "gateway-provision":
@@ -82,7 +87,7 @@ func (g projectExecutionGrant) permits(e LocalNativeEffectRecord) bool {
 }
 
 func (g projectExecutionGrant) writer() bool {
-	return g.Operation == "herdr-connect" || g.Operation == "reconcile" || g.Operation == "stop" || g.Operation == "remove" || g.Operation == "gateway-deliver" || g.Operation == "gateway-provision" || g.Operation == "gateway-start" || g.Operation == "gateway-stop" || g.Operation == "gateway-carry-forward" || g.Operation == "gateway-republish" || g.Operation == "gateway-remove-litellm" || g.Operation == "gateway-remove-postgres" || g.Operation == "herdr-reconcile" || g.Operation == "herdr-bootstrap" || g.Operation == "herdr-stop" || g.Operation == "herdr-remove"
+	return g.Operation == "herdr-connect-bootstrap" || g.Operation == "herdr-disconnect" || g.Operation == "herdr-connect" || g.Operation == "reconcile" || g.Operation == "stop" || g.Operation == "remove" || g.Operation == "gateway-deliver" || g.Operation == "gateway-provision" || g.Operation == "gateway-start" || g.Operation == "gateway-stop" || g.Operation == "gateway-carry-forward" || g.Operation == "gateway-republish" || g.Operation == "gateway-remove-litellm" || g.Operation == "gateway-remove-postgres" || g.Operation == "herdr-reconcile" || g.Operation == "herdr-bootstrap" || g.Operation == "herdr-stop" || g.Operation == "herdr-remove"
 }
 
 func readProjectExecutionPolicy(path string, binding Binding) (map[projectExecutionGrant]struct{}, error) {
@@ -124,7 +129,7 @@ func (g projectExecutionGrant) domainSelected(c Candidate) bool {
 	switch g.Operation {
 	case "gateway-deliver", "gateway-provision", "gateway-start", "gateway-stop", "gateway-carry-forward", "gateway-republish", "gateway-remove-litellm", "gateway-remove-postgres", "gateway-inspect":
 		return g.WorkloadID == "gateway-credentials" && c.Gateway != nil
-	case "herdr-connect":
+	case "herdr-connect", "herdr-connect-bootstrap", "herdr-disconnect":
 		return c.Herdr != nil && slices.Contains(c.SelectedWorkloads, g.WorkloadID)
 	case "herdr-bootstrap":
 		return g.WorkloadID == "herdr-client" && c.Herdr != nil && c.Herdr.AllowStateBootstrap
@@ -160,7 +165,7 @@ func (g projectExecutionGrant) inspects(other projectExecutionGrant) bool {
 }
 
 func (g projectExecutionGrant) synchronous(action string) bool {
-	return g.Operation == "herdr-connect" && (action == "ssh-authorize" || action == "ssh-pin" || action == "ssh-configure" || action == "herdr-register") ||
+	return (g.Operation == "herdr-connect" || g.Operation == "herdr-connect-bootstrap" || g.Operation == "herdr-disconnect") && g.permits(LocalNativeEffectRecord{Resource:g.WorkloadID, Target:g.WorkloadID, Action:action}) ||
 		(g.Operation == "gateway-deliver" || g.Operation == "gateway-republish") && action == "deliver" ||
 		g.Operation == "gateway-provision" && (action == "alias-postgres" || action == "alias-litellm" || action == "volume-database") ||
 		g.Operation == "herdr-bootstrap" && action == "create-state"
