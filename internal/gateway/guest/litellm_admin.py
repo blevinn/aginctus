@@ -116,6 +116,15 @@ def execute(action, data):
         except Exception:
             verified = False
         return {"verified": verified, "key": key}
+    if action == "verify-key":
+        if set(data) != {"model", "key"} or not SECRET.fullmatch(data["key"]) or data["key"] == master:
+            raise ValueError
+        return {"verified": models(data["key"]) == {alias}}
+    if action == "verify-revoked":
+        if set(data) != {"model", "key"} or not SECRET.fullmatch(data["key"]) or data["key"] == master:
+            raise ValueError
+        status, _ = request("/v1/models", data["key"])
+        return {"verified": status in (401, 403)}
     if action == "revoke-key":
         if set(data) != {"model", "key"} or not SECRET.fullmatch(data["key"]) or not data["key"].startswith("sk-") or data["key"] == master:
             raise ValueError

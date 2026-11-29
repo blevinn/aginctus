@@ -30,7 +30,7 @@ func (g projectExecutionGrant) valid(binding Binding) bool {
 		return false
 	}
 	switch g.Operation {
-	case "gateway-deliver", "gateway-provision", "gateway-start", "gateway-stop", "gateway-carry-forward", "gateway-republish", "gateway-model-register", "gateway-key-issue", "gateway-key-revoke", "gateway-remove-litellm", "gateway-remove-postgres", "gateway-inspect":
+	case "gateway-deliver", "gateway-provision", "gateway-start", "gateway-stop", "gateway-carry-forward", "gateway-republish", "gateway-model-register", "gateway-key-issue", "gateway-key-revoke", "gateway-key-deliver", "gateway-key-clear", "gateway-remove-litellm", "gateway-remove-postgres", "gateway-inspect":
 		return g.WorkloadID == "gateway-credentials"
 	case "herdr-reconcile", "herdr-bootstrap", "herdr-stop", "herdr-remove", "herdr-inspect", "herdr-recover":
 		return g.WorkloadID == "herdr-client"
@@ -52,6 +52,10 @@ func (g projectExecutionGrant) permits(e LocalNativeEffectRecord) bool {
 		return e.Action == "issue-key"
 	case "gateway-key-revoke":
 		return e.Action == "revoke-key"
+	case "gateway-key-deliver":
+		return e.Action == "deliver-key"
+	case "gateway-key-clear":
+		return e.Action == "clear-key"
 	case "gateway-provision":
 		switch e.Action {
 		case "image-postgres", "image-litellm", "alias-postgres", "alias-litellm", "volume-database", "instance-postgres", "instance-litellm":
@@ -86,7 +90,7 @@ func (g projectExecutionGrant) permits(e LocalNativeEffectRecord) bool {
 }
 
 func (g projectExecutionGrant) writer() bool {
-	return g.Operation == "reconcile" || g.Operation == "stop" || g.Operation == "remove" || g.Operation == "gateway-deliver" || g.Operation == "gateway-provision" || g.Operation == "gateway-start" || g.Operation == "gateway-stop" || g.Operation == "gateway-carry-forward" || g.Operation == "gateway-republish" || g.Operation == "gateway-model-register" || g.Operation == "gateway-key-issue" || g.Operation == "gateway-key-revoke" || g.Operation == "gateway-remove-litellm" || g.Operation == "gateway-remove-postgres" || g.Operation == "herdr-reconcile" || g.Operation == "herdr-bootstrap" || g.Operation == "herdr-stop" || g.Operation == "herdr-remove"
+	return g.Operation == "reconcile" || g.Operation == "stop" || g.Operation == "remove" || g.Operation == "gateway-deliver" || g.Operation == "gateway-provision" || g.Operation == "gateway-start" || g.Operation == "gateway-stop" || g.Operation == "gateway-carry-forward" || g.Operation == "gateway-republish" || g.Operation == "gateway-model-register" || g.Operation == "gateway-key-issue" || g.Operation == "gateway-key-revoke" || g.Operation == "gateway-key-deliver" || g.Operation == "gateway-key-clear" || g.Operation == "gateway-remove-litellm" || g.Operation == "gateway-remove-postgres" || g.Operation == "herdr-reconcile" || g.Operation == "herdr-bootstrap" || g.Operation == "herdr-stop" || g.Operation == "herdr-remove"
 }
 
 func readProjectExecutionPolicy(path string, binding Binding) (map[projectExecutionGrant]struct{}, error) {
@@ -126,7 +130,7 @@ func parseProjectExecutionPolicy(data []byte, binding Binding) (map[projectExecu
 
 func (g projectExecutionGrant) domainSelected(c Candidate) bool {
 	switch g.Operation {
-	case "gateway-deliver", "gateway-provision", "gateway-start", "gateway-stop", "gateway-carry-forward", "gateway-republish", "gateway-model-register", "gateway-key-issue", "gateway-key-revoke", "gateway-remove-litellm", "gateway-remove-postgres", "gateway-inspect":
+	case "gateway-deliver", "gateway-provision", "gateway-start", "gateway-stop", "gateway-carry-forward", "gateway-republish", "gateway-model-register", "gateway-key-issue", "gateway-key-revoke", "gateway-key-deliver", "gateway-key-clear", "gateway-remove-litellm", "gateway-remove-postgres", "gateway-inspect":
 		return g.WorkloadID == "gateway-credentials" && c.Gateway != nil
 	case "herdr-bootstrap":
 		return g.WorkloadID == "herdr-client" && c.Herdr != nil && c.Herdr.AllowStateBootstrap
@@ -138,7 +142,7 @@ func (g projectExecutionGrant) domainSelected(c Candidate) bool {
 }
 
 func (g projectExecutionGrant) domainScope() bool {
-	return g.Operation == "gateway-deliver" || g.Operation == "gateway-provision" || g.Operation == "gateway-start" || g.Operation == "gateway-stop" || g.Operation == "gateway-carry-forward" || g.Operation == "gateway-republish" || g.Operation == "gateway-model-register" || g.Operation == "gateway-key-issue" || g.Operation == "gateway-key-revoke" || g.Operation == "gateway-remove-litellm" || g.Operation == "gateway-remove-postgres" || g.Operation == "herdr-reconcile" || g.Operation == "herdr-bootstrap" || g.Operation == "herdr-stop" || g.Operation == "herdr-remove"
+	return g.Operation == "gateway-deliver" || g.Operation == "gateway-provision" || g.Operation == "gateway-start" || g.Operation == "gateway-stop" || g.Operation == "gateway-carry-forward" || g.Operation == "gateway-republish" || g.Operation == "gateway-model-register" || g.Operation == "gateway-key-issue" || g.Operation == "gateway-key-revoke" || g.Operation == "gateway-key-deliver" || g.Operation == "gateway-key-clear" || g.Operation == "gateway-remove-litellm" || g.Operation == "gateway-remove-postgres" || g.Operation == "herdr-reconcile" || g.Operation == "herdr-bootstrap" || g.Operation == "herdr-stop" || g.Operation == "herdr-remove"
 }
 
 func (g projectExecutionGrant) inspection() bool {
@@ -151,7 +155,7 @@ func (g projectExecutionGrant) inspects(other projectExecutionGrant) bool {
 	}
 	switch g.Operation {
 	case "gateway-inspect":
-		return other.Operation == "gateway-deliver" || other.Operation == "gateway-provision" || other.Operation == "gateway-start" || other.Operation == "gateway-stop" || other.Operation == "gateway-carry-forward" || other.Operation == "gateway-republish" || other.Operation == "gateway-model-register" || other.Operation == "gateway-key-issue" || other.Operation == "gateway-key-revoke" || other.Operation == "gateway-remove-litellm" || other.Operation == "gateway-remove-postgres"
+		return other.Operation == "gateway-deliver" || other.Operation == "gateway-provision" || other.Operation == "gateway-start" || other.Operation == "gateway-stop" || other.Operation == "gateway-carry-forward" || other.Operation == "gateway-republish" || other.Operation == "gateway-model-register" || other.Operation == "gateway-key-issue" || other.Operation == "gateway-key-revoke" || other.Operation == "gateway-key-deliver" || other.Operation == "gateway-key-clear" || other.Operation == "gateway-remove-litellm" || other.Operation == "gateway-remove-postgres"
 	case "herdr-inspect":
 		return other.Operation == "herdr-reconcile" || other.Operation == "herdr-bootstrap" || other.Operation == "herdr-stop" || other.Operation == "herdr-remove"
 	case "inspect":
@@ -162,7 +166,9 @@ func (g projectExecutionGrant) inspects(other projectExecutionGrant) bool {
 }
 
 func (g projectExecutionGrant) synchronous(action string) bool {
-	return g.Operation == "gateway-model-register" && action == "register-model" ||
+	return g.Operation == "gateway-key-deliver" && action == "deliver-key" ||
+		g.Operation == "gateway-key-clear" && action == "clear-key" ||
+		g.Operation == "gateway-model-register" && action == "register-model" ||
 		g.Operation == "gateway-key-issue" && action == "issue-key" || g.Operation == "gateway-key-revoke" && action == "revoke-key" ||
 		(g.Operation == "gateway-deliver" || g.Operation == "gateway-republish") && action == "deliver" ||
 		g.Operation == "gateway-provision" && (action == "alias-postgres" || action == "alias-litellm" || action == "volume-database") ||
