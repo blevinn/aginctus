@@ -20,7 +20,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from . import evidence, managed_development, managed_environment, managed_regression, preflight
+    from . import (
+        evidence,
+        managed_development,
+        managed_environment,
+        managed_regression,
+        preflight,
+    )
 else:
     import evidence
     import managed_development
