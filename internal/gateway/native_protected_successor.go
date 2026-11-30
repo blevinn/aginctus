@@ -52,10 +52,11 @@ func readGatewayParent(revisionPath, candidatePath string) (environment.Accepted
 	return r, c, nil
 }
 
-// Write immutable nonsecret evidence. Retrying can only confirm identical
+// Write immutable evidence inside the protected private directory. Retrying can only confirm identical
 // records, never overwrite a contradictory or partially written record.
 func writeSuccessorEvidence(path string, value any) error {
 	raw, err := json.Marshal(value)
+	defer clear(raw)
 	if err != nil || len(raw) > 8192 {
 		return errProtectedGateway
 	}
@@ -66,6 +67,7 @@ func writeSuccessorEvidence(path string, value any) error {
 	defer dir.Close()
 	check := func() error {
 		data, err := filestate.ReadPrivateFile(path, 8192)
+		defer clear(data)
 		if err != nil || !bytes.Equal(raw, data) || dir.Sync() != nil {
 			return errProtectedGateway
 		}

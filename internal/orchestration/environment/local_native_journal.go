@@ -220,7 +220,7 @@ func (r LocalNativeEffectRecord) valid() bool {
 		return false
 	}
 	switch r.Action {
-	case "create", "update", "start", "stop", "delete", "deliver", "register-model", "issue-key", "revoke-key", "deliver-key", "clear-key",
+	case "create", "update", "start", "stop", "delete", "deliver", "register-model", "issue-key", "revoke-key", "deliver-key", "clear-key", "rotate-postgres-password",
 		"image-postgres", "image-litellm", "alias-postgres", "alias-litellm", "volume-database", "instance-postgres", "instance-litellm",
 		"stop-litellm", "stop-postgres", "configure-postgres", "configure-litellm", "start-postgres", "start-litellm":
 		return true
