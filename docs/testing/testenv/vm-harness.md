@@ -63,6 +63,28 @@ unverified. No Incus configuration, host services or provider credentials
 are required or changed by the diagnostic. It does not change permissions
 or install missing prerequisites.
 
+## Managed development snapshots (experimental)
+
+For a trusted local agent validating tracked changes before committing:
+
+```sh
+nix develop -c just testenv-dev-native-instance
+nix develop -c just testenv-dev-native-joined-lifecycle
+```
+
+These fixed tests obtain the Nix Git-flake source store path, evaluate the
+snapshot as an explicit path flake with lock updates/writes disabled, and
+build only the selected derivation. Track new files in Git for Nix to
+include them; untracked files are not part of the Git-flake snapshot.
+The development report identifies the exact snapshot and its lock digest;
+the checkout HEAD and dirty status are observations made before snapshotting,
+not an assertion of a clean Git revision. The fixture's source_revision
+must be unavailable (path-flake evaluation). Preserve the
+managed_fixture_development JSON stdout separately from clean-revision
+acceptance; use the existing managed-test or managed-regression commands
+for clean reviewed evidence. The snapshot is not permanently GC-rooted.
+No extra agent or host privileges are granted.
+
 ## Managed worker entrypoint (experimental)
 
 The fixed managed `native-instance` build is a separate operator path,

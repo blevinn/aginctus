@@ -69,6 +69,13 @@ test-vm-runtime-lifecycle:
 testenv-preflight:
     @python3 tests/vm_harness/runner.py preflight
 
+# Development snapshots: fixed scenarios, not clean-revision acceptance.
+testenv-dev-native-instance:
+    @python3 tests/vm_harness/runner.py managed-development native-instance
+
+testenv-dev-native-joined-lifecycle:
+    @python3 tests/vm_harness/runner.py managed-development native-joined-lifecycle
+
 # Fixed managed fixtures: reviewed source and an independently approved local
 # x86_64 KVM builder only. Request sandboxing; the operator must verify the
 # daemon's effective policy. No host Python driver or arbitrary target input.
