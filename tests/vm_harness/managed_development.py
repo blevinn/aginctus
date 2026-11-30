@@ -11,16 +11,18 @@ import sys
 from pathlib import Path
 
 if __package__:
+    from . import managed_process
     from . import managed_regression as managed
 else:
+    import managed_process
     import managed_regression as managed
 
 
 def snapshot(root, env):
-    result = subprocess.run(
+    result = managed_process.capture_client(
         ["nix", "flake", "metadata", "--json", "--no-update-lock-file",
          "--no-write-lock-file", "."],
-        cwd=root, env=env, capture_output=True, text=True, timeout=120, check=True,
+        cwd=root, env=env,
     )
     metadata = json.loads(result.stdout)
     if not isinstance(metadata, dict) or not isinstance(metadata.get("path"), str):
@@ -35,10 +37,10 @@ def snapshot(root, env):
 
 
 def evaluate(root, env, source, target):
-    result = subprocess.run(
+    result = managed_process.capture_client(
         ["nix", "eval", "--no-update-lock-file", "--no-write-lock-file", "--raw",
          f"path:{source}#{target}.drvPath"],
-        cwd=root, env=env, capture_output=True, text=True, timeout=120, check=True,
+        cwd=root, env=env,
     )
     return managed.store_path(result.stdout, derivation=True)
 

@@ -44,3 +44,23 @@ def stop_client(process):
         pass
     # A failure to reap the client is an unknown outcome, not a cleanup pass.
     process.wait(timeout=5)
+
+
+def capture_client(command, *, cwd, env, timeout=120):
+    """Capture one bounded Nix evaluation/metadata client, not daemon cleanup."""
+    with interrupt_on_term():
+        process = subprocess.Popen(
+            command, cwd=cwd, env=env, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, start_new_session=True,
+        )
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+            result = subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+            result.check_returncode()
+            return result
+        finally:
+            try:
+                stop_client(process)
+            finally:
+                process.stdout.close()
+                process.stderr.close()

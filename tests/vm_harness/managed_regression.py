@@ -134,9 +134,9 @@ def store_path(value, *, derivation=False):
 
 
 def evaluate(root, env, target):
-    result = subprocess.run(
-        ["nix", "eval", "--no-update-lock-file", "--raw", f".#{target}.drvPath"],
-        cwd=root, env=env, capture_output=True, text=True, timeout=120, check=True,
+    result = managed_process.capture_client(
+        ["nix", "eval", "--no-update-lock-file", "--no-write-lock-file", "--raw", f".#{target}.drvPath"],
+        cwd=root, env=env,
     )
     return store_path(result.stdout, derivation=True)
 
