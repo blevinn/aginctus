@@ -102,6 +102,13 @@ just testenv-managed-native-joined-lifecycle
 
 The recipes request sandboxing, strip common inherited daemon/QEMU/SSH
 overrides, select the fixed derivation and request no remote builders.
+The managed CLI also runs its Nix and Git clients with a unique temporary
+home, XDG directories and scratch directory. It selects the local Nix daemon,
+ignores user Nix configuration and global/system Git configuration, and disables
+Git terminal credential prompts. Use an ordinary local daemon installation;
+custom remote stores and single-user Nix are not supported by this path.
+The caller's development-shell startup, system Nix daemon settings and trusted
+repository-local Git configuration remain outside this isolation boundary.
 These options are not a substitute for verifying the actual Nix daemon
 policy or caller identity. The lifecycle build prints its store path;
 the managed native-instance recipe now invokes the existing VM launcher
