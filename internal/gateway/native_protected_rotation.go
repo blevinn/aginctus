@@ -109,8 +109,7 @@ func RotateLocalProtectedPostgresPassword(ctx context.Context, grantPath, operat
 	physical.Binding.Project=e.grant.ProtectedProject
 	probe:=protectedRuntimeSDK{e.sdk,e,ctx,func(ctx context.Context)error{return guard(ctx,"Running")}}
 	wait,cancel:=context.WithTimeout(ctx,2*time.Minute)
-	for {
-		if VerifyNativeGatewayPostgresReadyWithClient(wait,physical,physical.Binding,probe)==nil { break }
+	for VerifyNativeGatewayPostgresReadyWithClient(wait,physical,physical.Binding,probe)!=nil {
 		select {case <-wait.Done():cancel();return id,errCredentialDelivery;case <-time.After(time.Second):}
 	}
 	cancel()
