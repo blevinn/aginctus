@@ -88,7 +88,7 @@ class ManagedDevelopmentTests(unittest.TestCase):
 
     def test_snapshot_rejects_non_store_path(self):
         with (
-            patch.object(managed_development.subprocess, "run", return_value=subprocess.CompletedProcess(
+            patch.object(managed_development.managed_process, "capture_client", return_value=subprocess.CompletedProcess(
                 [], 0, '{"path":"/tmp/not-store"}', "",
             )),
             self.assertRaises(ValueError),
@@ -96,7 +96,7 @@ class ManagedDevelopmentTests(unittest.TestCase):
             managed_development.snapshot(Path("."), {})
 
     def test_evaluation_pins_path_and_disables_lock_writes(self):
-        with patch.object(managed_development.subprocess, "run", return_value=subprocess.CompletedProcess(
+        with patch.object(managed_development.managed_process, "capture_client", return_value=subprocess.CompletedProcess(
             [], 0, test_managed_regression.DRV, "",
         )) as run:
             self.assertEqual(managed_development.evaluate(Path("."), {}, SOURCE, "fixed"), test_managed_regression.DRV)
@@ -104,6 +104,33 @@ class ManagedDevelopmentTests(unittest.TestCase):
         self.assertIn(f"path:{SOURCE}#fixed.drvPath", command)
         self.assertIn("--no-write-lock-file", command)
         self.assertIn("--no-update-lock-file", command)
+
+    def test_snapshot_and_evaluation_interruptions_retain_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for stage in ("source", "evaluate"):
+                with (
+                    self.subTest(stage=stage),
+                    patch.object(managed_development, "snapshot",
+                                 return_value=(SOURCE, test_managed_regression.DIGEST),
+                                 side_effect=KeyboardInterrupt if stage == "source" else None),
+                    patch.object(managed_development, "evaluate", side_effect=KeyboardInterrupt),
+                    patch.object(managed_development.managed, "build") as build,
+                    contextlib.redirect_stdout(io.StringIO()) as stdout,
+                    contextlib.redirect_stderr(io.StringIO()),
+                ):
+                    code = managed_development.run(
+                        root, {}, lambda: runner.Provenance(test_managed_regression.REVISION, True, test_managed_regression.DIGEST),
+                        "native-instance", retain=True,
+                    )
+                self.assertEqual(code, 1)
+                report = json.loads(stdout.getvalue())
+                self.assertEqual(report["results"][0]["failure_stage"], stage)
+                self.assertEqual(report["host_teardown"], "not_verified")
+                build.assert_not_called()
+                self.assertIn(stdout.getvalue(), [
+                    path.read_text() for path in root.glob(".vm-harness-results/managed-*/managed-report.json")
+                ])
 
     def test_dispatch_only_allows_managed_scenarios(self):
         with (
