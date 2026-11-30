@@ -20,10 +20,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from . import evidence, managed_development, managed_regression, preflight
+    from . import (
+        evidence,
+        managed_development,
+        managed_environment,
+        managed_regression,
+        preflight,
+    )
 else:
     import evidence
     import managed_development
+    import managed_environment
     import managed_regression
     import preflight
 
@@ -221,8 +228,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "managed-regression":
         if args.scenario is not None:
             parser.error("managed-regression uses a fixed suite, not a scenario argument")
-        env = clean_environment(dict(os.environ))
-        return managed_regression.run(ROOT, env, lambda: capture_provenance(env), retain=True)
+        with managed_environment.isolated_client(clean_environment(dict(os.environ))) as env:
+            return managed_regression.run(ROOT, env, lambda: capture_provenance(env), retain=True)
     if args.mode in ("managed-test", "managed-development"):
         if (
             args.scenario not in managed_regression.MANAGED_SCENARIOS
@@ -230,10 +237,10 @@ def main(argv: list[str] | None = None) -> int:
             or args.scenario in NETWORKED_SCENARIOS
         ):
             parser.error("managed scenario unavailable")
-        env = clean_environment(dict(os.environ))
-        if args.mode == "managed-development":
-            return managed_development.run(ROOT, env, lambda: capture_provenance(env), args.scenario)
-        return managed_regression.run_scenario(ROOT, env, lambda: capture_provenance(env), args.scenario, retain=True)
+        with managed_environment.isolated_client(clean_environment(dict(os.environ))) as env:
+            if args.mode == "managed-development":
+                return managed_development.run(ROOT, env, lambda: capture_provenance(env), args.scenario)
+            return managed_regression.run_scenario(ROOT, env, lambda: capture_provenance(env), args.scenario, retain=True)
     if args.scenario is None:
         parser.error("test and debug require a scenario")
 
