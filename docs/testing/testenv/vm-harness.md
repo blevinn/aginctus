@@ -79,9 +79,10 @@ include them; untracked files are not part of the Git-flake snapshot.
 The development report identifies the exact snapshot and its lock digest;
 the checkout HEAD and dirty status are observations made before snapshotting,
 not an assertion of a clean Git revision. The fixture's source_revision
-must be unavailable (path-flake evaluation). Preserve the
-managed_fixture_development JSON stdout separately from clean-revision
-acceptance; use the existing managed-test or managed-regression commands
+must be unavailable (path-flake evaluation). The development CLI retains the
+same bounded private JSON on success or failure, including build interruption,
+using the managed report directory described below. Keep development evidence
+separate from clean-revision acceptance; use the existing managed-test or managed-regression commands
 for clean reviewed evidence. The snapshot is not permanently GC-rooted.
 No extra agent or host privileges are granted.
 
