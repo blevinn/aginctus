@@ -127,7 +127,11 @@ func execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		// By design this profile cannot independently prove live acceptance.
 		return 1
 	}
-	report := runner.Run(ctx, root, os.Environ(), *verbose, stdout)
+	var progress io.Writer
+	if os.Getenv("AGINCTUS_CHECK_PROGRESS") == "1" {
+		progress = stderr
+	}
+	report := runner.RunWithProgress(ctx, root, os.Environ(), *verbose, stdout, progress)
 	if *format == "json" {
 		err = runner.WriteJSON(stdout, report)
 	} else {
