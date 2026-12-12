@@ -127,5 +127,10 @@ case "$operation" in
   reconcile) reconcile "$user" ;;
   inspect) inspect "$user" ;;
   remove) remove "$user" ;;
+  remove-exact)
+    IFS= read -r expected
+    [[ "$(inspect "$user")" == "$expected" ]] || { echo "authorization differs" >&2; exit 1; }
+    remove "$user"
+    ;;
   *) usage ;;
 esac
