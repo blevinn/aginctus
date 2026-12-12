@@ -232,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("managed scenario unavailable")
         env = clean_environment(dict(os.environ))
         if args.mode == "managed-development":
-            return managed_development.run(ROOT, env, lambda: capture_provenance(env), args.scenario)
+            return managed_development.run(ROOT, env, lambda: capture_provenance(env), args.scenario, retain=True)
         return managed_regression.run_scenario(ROOT, env, lambda: capture_provenance(env), args.scenario, retain=True)
     if args.scenario is None:
         parser.error("test and debug require a scenario")
