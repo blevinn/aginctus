@@ -663,6 +663,57 @@ pkgs.testers.runNixOSTest {
                 assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
                 assert machine.succeed(f"sha256sum {gateway_dir}/{predecessor['id']}-delivery*.json") == receipts_before
                 machine.fail(f"grep -E 'sin6?_port=htons\\((53|443)\\)' {private}/gateway-connect.trace")
+                with subtest("offline PostgreSQL password rotation"):
+                    # The running pair is stopped before accepting the version-only
+                    # successor. All secret bytes remain private to the test VM.
+                    machine.succeed(stop + " " + " ".join(map(shlex.quote, new)), timeout=180)
+                    rotation_parent = revisions[1]
+                    save(private + "/rotation-parent-revision.json", rotation_parent)
+                    save(private + "/rotation-parent-candidate.json", next_candidate)
+                    machine.succeed(f"install -m 0600 {gateway_dir}/credentials.json {private}/rotation-previous.json")
+                    rotation_candidate = json.loads(compact(next_candidate))
+                    rotation_candidate["gateway"]["credentialVersion"] = "fixture-v2"
+                    save(f"{operator_dir}/candidate-1.json", rotation_candidate)
+                    machine.succeed(f"chown stateoperator {operator_dir}/candidate-1.json")
+                    save(private + "/rotation-promotion.json", {"apiVersion": "aginctus.dev/project-promotion-policy/v1alpha1",
+                         "grants": [{**grants[1], "expectedId": rotation_parent["id"], "candidateDigest": hashlib.sha256(compact(rotation_candidate).encode()).hexdigest()}]})
+                    machine.succeed(f"incus file push {private}/rotation-promotion.json environment-state-service/etc/aginctus/promotion.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                    revisions[1] = json.loads(machine.succeed(state_command(1, "promoter", "promote --expect " + rotation_parent["id"])))
+                    old_receipts = machine.succeed(f"sha256sum {gateway_dir}/{rotation_parent['id']}-delivery*.json")
+                    gateway_grant = {**gateway_grant, "revisionId": revisions[1]["id"]}
+                    save(grant_file, gateway_grant)
+                    machine.succeed(f"umask 077; (printf sk-; openssl rand -hex 32 | tr -d '\\n') >{private}/newPostgresPassword")
+                    new_files = {**secret_files, "postgresPassword": "newPostgresPassword"}
+                    compose(gateway_dir + "/credentials.json", {**shape, "grant": gateway_grant, "version": "fixture-v2"}, new_files)
+                    rotation_policy = [{**entry, "revisionId": revisions[1]["id"]} for entry in successor_policy]
+                    save(private + "/rotation-no-grant.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": rotation_policy})
+                    machine.succeed(f"incus file push {private}/rotation-no-grant.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                    rotate = (command + "rotate-postgres" + args + f" {private}/rotation-parent-revision.json"
+                              f" {private}/rotation-parent-candidate.json {private}/rotation-previous.json")
+                    machine.fail(rotate + " " + shlex.quote(volume_at) + " --quiesced")
+                    rotation_policy.append({**stop_grant, "revisionId": revisions[1]["id"], "operation": "gateway-rotate-postgres"})
+                    save(private + "/rotation-policy.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": rotation_policy})
+                    machine.succeed(f"incus file push {private}/rotation-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                    machine.fail(rotate + " 2000-01-01T00:00:00Z --quiesced")
+                    compose(gateway_dir + "/credentials.json", {**shape, "grant": gateway_grant, "version": "stale"}, new_files)
+                    machine.fail(rotate + " " + shlex.quote(volume_at) + " --quiesced")
+                    machine.succeed(f"umask 077; (printf sk-; openssl rand -hex 32 | tr -d '\\n') >{private}/changedMaster")
+                    compose(gateway_dir + "/credentials.json", {**shape, "grant": gateway_grant, "version": "fixture-v2"}, {**new_files, "masterKey": "changedMaster"})
+                    machine.fail(rotate + " " + shlex.quote(volume_at) + " --quiesced")
+                    compose(gateway_dir + "/credentials.json", {**shape, "grant": gateway_grant, "version": "fixture-v2"}, {**new_files, "saltKey": "changedMaster"})
+                    machine.fail(rotate + " " + shlex.quote(volume_at) + " --quiesced")
+                    compose(gateway_dir + "/credentials.json", {**shape, "grant": gateway_grant, "version": "fixture-v2"}, new_files)
+                    machine.succeed(rotate + " " + shlex.quote(volume_at) + " --quiesced", timeout=320)
+                    successor_policy = rotation_policy
+                    machine.succeed(f"incus list {gateway_scope} --format json | jq -e 'length == 2 and all(.[]; .status == \"Stopped\")'")
+                    machine.succeed(rotate + " " + shlex.quote(volume_at) + " --quiesced", timeout=180)
+                    machine.succeed(f"incus query '/1.0/operations?recursion=1' >{private}/rotation-operations.json",
+                                    f"journalctl -u incus.service --no-pager >{private}/rotation-incus.log")
+                    for secret in ("postgresPassword", "newPostgresPassword", "masterKey", "saltKey"):
+                        machine.succeed(f"if grep -Flf {private}/{secret} {private}/rotation-operations.json {private}/rotation-incus.log {private}/gateway-connect.trace >/dev/null; then exit 1; else test $? -eq 1; fi")
+                    assert machine.succeed(f"sha256sum {gateway_dir}/{rotation_parent['id']}-delivery*.json") == old_receipts
+                    assert json.loads(machine.succeed(command + "start" + args, timeout=320))["result"]["ready"] == [pg, llm]
+                    assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
     machine.fail(state_command(0, "promoter", "promote --expect genesis"))
     save(private + "/execution.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": [
         {"peerSha256": fingerprint("promoter"), **binding, "environmentId": descriptors[0]["id"],
