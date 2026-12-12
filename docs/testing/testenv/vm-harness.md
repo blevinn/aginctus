@@ -149,8 +149,10 @@ stage, interrupting the launcher (SIGINT or SIGTERM) requests cancellation
 of its own isolated local build-client process group, with bounded TERM/KILL
 waiting. The runner records failure, not success. This does not establish
 that daemon-owned builders or VMs have stopped; do not kill host Nix or
-Incus processes to compensate. Evaluation-stage cancellation and abrupt
-SIGKILL/host loss are separate recovery concerns. A cache hit is a successful derivation result
+Incus processes to compensate. Snapshot metadata and derivation evaluation also use bounded local clients
+and retain stage-specific interruption reports. Git provenance capture,
+interruption outside the Nix client stages, abrupt SIGKILL/host loss and
+independent daemon-side cleanup are separate recovery concerns. A cache hit is a successful derivation result
 but remains freshness-unverified; only observed matching test-driver log
 markers support a fresh-run observation. The standalone and independent
 recovery results are associated with the evaluated derivation; the recovery

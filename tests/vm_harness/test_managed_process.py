@@ -50,6 +50,35 @@ class ManagedProcessTests(unittest.TestCase):
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait(timeout=5)
 
+    def test_capture_preserves_stdout_and_stderr(self):
+        result = managed_process.capture_client(
+            [sys.executable, "-c", "import sys; print('ok'); print('diagnostic', file=sys.stderr)"],
+            cwd=None, env=None,
+        )
+        self.assertEqual(result.stdout, "ok\n")
+        self.assertEqual(result.stderr, "diagnostic\n")
+
+    def test_capture_timeout_stops_owned_client(self):
+        with self.assertRaises(subprocess.TimeoutExpired):
+            managed_process.capture_client(
+                [sys.executable, "-c", "import time; time.sleep(60)"],
+                cwd=None, env=None, timeout=0.1,
+            )
+
+    def test_capture_interrupt_reaps_and_closes_pipes(self):
+        process = Mock(pid=123)
+        process.communicate.side_effect = KeyboardInterrupt
+        with (
+            patch.object(managed_process.subprocess, "Popen", return_value=process) as popen,
+            patch.object(managed_process, "stop_client") as stop,
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            managed_process.capture_client(["nix", "eval"], cwd=None, env={})
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
+        stop.assert_called_once_with(process)
+        process.stdout.close.assert_called_once()
+        process.stderr.close.assert_called_once()
+
     def test_sigterm_translates_to_interrupt_and_restores_handler(self):
         previous = signal.getsignal(signal.SIGTERM)
         with self.assertRaises(KeyboardInterrupt), managed_process.interrupt_on_term():
