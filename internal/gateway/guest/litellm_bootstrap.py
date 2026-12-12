@@ -71,6 +71,7 @@ def launch(argv):
         "PRISMA_OFFLINE_MODE": "true",
         "LITELLM_MODE": "PRODUCTION",
         "LITELLM_LOG": "ERROR",
+        "STORE_MODEL_IN_DB": "True",
         "PYTHON_DOTENV_DISABLED": "1",
         "DATABASE_URL": f"postgresql://litellm:{password}@{argv[0]}:5432/litellm",
         "LITELLM_MASTER_KEY": master,
