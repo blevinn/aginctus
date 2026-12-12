@@ -195,20 +195,28 @@ def finish(root, report, *, retain):
 
 
 def run(root, env, provenance, *, retain=False):
-    return _run(root, env, provenance, SUITE, "managed_fixture_regression", retain=retain)
+    return finish(root, collect(root, env, provenance), retain=retain)
+
+
+def collect(root, env, provenance):
+    return _collect(root, env, provenance, SUITE, "managed_fixture_regression")
 
 
 def run_scenario(root, env, provenance, scenario, *, retain=False):
+    return finish(root, collect_scenario(root, env, provenance, scenario), retain=retain)
+
+
+def collect_scenario(root, env, provenance, scenario):
     target = MANAGED_SCENARIOS.get(scenario)
     if target is None:
         raise ValueError("managed scenario unavailable")
     selection = tuple(item for item in SUITE if item[:2] == (target, scenario))
     if len(selection) != 1:
         raise ValueError("managed scenario receipt contract unavailable")
-    return _run(root, env, provenance, selection, "managed_fixture_scenario", retain=retain)
+    return _collect(root, env, provenance, selection, "managed_fixture_scenario")
 
 
-def _run(root, env, provenance, suite, profile, *, retain):
+def _collect(root, env, provenance, suite, profile):
     initial = provenance()
     revision = initial.git_revision
     digest = initial.flake_lock_sha256
@@ -223,7 +231,7 @@ def _run(root, env, provenance, suite, profile, *, retain):
         or not isinstance(digest, str) or not HEX64.fullmatch(digest)
     ):
         report["failure_stage"] = "source"
-        return finish(root, report, retain=retain)
+        return report
     base_fingerprint = None
     for entry, (target, scenario, extra) in zip(report["results"], suite, strict=True):
         stage = "source"
@@ -257,4 +265,4 @@ def _run(root, env, provenance, suite, profile, *, retain):
             break
     if all(entry["status"] == "pass" for entry in report["results"]):
         report["status"] = "pass"
-    return finish(root, report, retain=retain)
+    return report

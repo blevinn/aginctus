@@ -20,14 +20,14 @@ else:
 
 def snapshot(root, env):
     result = managed_process.capture_client(
-        ["nix", "flake", "metadata", "--json", "--no-update-lock-file",
+        ["nix", "flake", "archive", "--json", "--no-update-lock-file",
          "--no-write-lock-file", "."],
-        cwd=root, env=env,
+        cwd=root, env=env, timeout=600,
     )
-    metadata = json.loads(result.stdout)
-    if not isinstance(metadata, dict) or not isinstance(metadata.get("path"), str):
+    archive = json.loads(result.stdout)
+    if not isinstance(archive, dict) or not isinstance(archive.get("path"), str):
         raise ValueError("missing Nix source snapshot")
-    source = Path(managed.store_path(metadata["path"]))
+    source = Path(managed.store_path(archive["path"]))
     if source.resolve(strict=True) != source or not source.is_dir():
         raise ValueError("invalid Nix source snapshot")
     lock = source / "flake.lock"
@@ -46,6 +46,10 @@ def evaluate(root, env, source, target):
 
 
 def run(root, env, provenance, scenario, *, retain=False):
+    return managed.finish(root, collect(root, env, provenance, scenario), retain=retain)
+
+
+def collect(root, env, provenance, scenario):
     target = managed.MANAGED_SCENARIOS.get(scenario)
     selection = tuple(item for item in managed.SUITE if item[:2] == (target, scenario))
     if target is None or len(selection) != 1:
@@ -88,4 +92,4 @@ def run(root, env, provenance, scenario, *, retain=False):
         entry["status"] = "fail"
         entry["failure_stage"] = stage
         print(f"FAIL: {target} ({stage})", file=sys.stderr)
-    return managed.finish(root, report, retain=retain)
+    return report

@@ -1,6 +1,7 @@
 """Hostless checks for development-source managed execution."""
 
 import contextlib
+import hashlib
 import io
 import json
 import subprocess
@@ -86,6 +87,32 @@ class ManagedDevelopmentTests(unittest.TestCase):
                     self.assertEqual(report["results"][0]["failure_stage"], "build")
                 self.assertEqual(report["host_teardown"], "not_verified")
 
+    def test_snapshot_archives_and_checks_materialized_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            lock = source / "flake.lock"
+            lock.write_bytes(b"locked")
+            archive = json.dumps({"path": str(SOURCE), "inputs": {}})
+            with (
+                patch.object(managed_development.managed_process, "capture_client",
+                             return_value=subprocess.CompletedProcess([], 0, archive, "")) as capture,
+                patch.object(managed_development.managed, "store_path", return_value=str(source)) as validate,
+            ):
+                snapshot, digest = managed_development.snapshot(root, {})
+                self.assertEqual(snapshot, source)
+                self.assertEqual(digest, hashlib.sha256(b"locked").hexdigest())
+                validate.assert_called_once_with(str(SOURCE))
+                capture.assert_called_once_with(
+                    ["nix", "flake", "archive", "--json", "--no-update-lock-file", "--no-write-lock-file", "."],
+                    cwd=root, env={}, timeout=600,
+                )
+                lock.unlink()
+                source.rmdir()
+                with self.assertRaises(FileNotFoundError):
+                    managed_development.snapshot(root, {})
+
     def test_snapshot_rejects_non_store_path(self):
         with (
             patch.object(managed_development.managed_process, "capture_client", return_value=subprocess.CompletedProcess(
@@ -134,7 +161,8 @@ class ManagedDevelopmentTests(unittest.TestCase):
 
     def test_dispatch_only_allows_managed_scenarios(self):
         with (
-            patch.object(managed_development, "run", return_value=0) as run,
+            patch.object(managed_development, "collect", return_value={"status": "pass"}) as run,
+            patch.object(runner.managed_regression, "finish", return_value=0) as finish,
             contextlib.redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(runner.main(["managed-development", "native-instance"]), 0)
@@ -142,7 +170,8 @@ class ManagedDevelopmentTests(unittest.TestCase):
                 with self.subTest(scenario=scenario), self.assertRaises(SystemExit):
                     runner.main(["managed-development", scenario])
         run.assert_called_once()
-        self.assertTrue(run.call_args.kwargs["retain"])
+        self.assertTrue(finish.call_args.kwargs["retain"])
+        self.assertEqual(finish.call_args.args[1]["client_scratch_cleanup"], "pass")
 
 
 if __name__ == "__main__":
