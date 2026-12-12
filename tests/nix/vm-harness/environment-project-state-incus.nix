@@ -60,7 +60,7 @@ pkgs.testers.runNixOSTest {
     networking.nftables.enable = true;
     networking.firewall.interfaces.state-mgmt.allowedTCPPorts = [ 8443 ];
     networking.firewall.interfaces.gateway-mgmt = {
-      allowedTCPPorts = [ 53 ];
+      allowedTCPPorts = [ 53 19090 ];
       allowedUDPPorts = [
         53
         67
@@ -480,6 +480,30 @@ pkgs.testers.runNixOSTest {
                 machine.succeed(f"umask 077; jq -er .key {key_record} >{private}/workload-key",
                                 f"incus query '/1.0/operations?recursion=1' >{private}/admin-operations.json",
                                 f"journalctl -u incus.service --no-pager >{private}/admin-incus.log")
+                server = ("from http.server import BaseHTTPRequestHandler,HTTPServer\n"
+                          "class H(BaseHTTPRequestHandler):\n"
+                          " def do_POST(self):\n"
+                          "  open('/run/state-test/provider-probe-hit','w').write('hit')\n"
+                          "  self.send_response(200); self.end_headers(); self.wfile.write(b'{}')\n"
+                          " def log_message(self,*args): pass\n"
+                          "HTTPServer(('10.89.38.1',19090),H).serve_forever()\n")
+                machine.succeed(f"printf '%s' {shlex.quote(server)} >{private}/provider-probe.py",
+                                f"${pkgs.python3}/bin/python3 {private}/provider-probe.py >{private}/provider-probe.log 2>&1 & echo $! >{private}/provider-probe.pid")
+                machine.wait_until_succeeds("ss -lnt | grep -F '10.89.38.1:19090'", timeout=20)
+                probe = "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://10.89.38.1:19090/control', data=b'probe'), timeout=5).read()"
+                machine.succeed(f"incus exec {llm} {gateway_scope} -- /app/.venv/bin/python -I -S -c " + shlex.quote(probe),
+                                f"test -e {private}/provider-probe-hit", f"rm {private}/provider-probe-hit")
+                llm_ip = machine.succeed(f"incus list {llm} {gateway_scope} --format json | jq -er '.[0].state.network.eth0.addresses[] | select(.family == \"inet\") | .address'").strip()
+                machine.succeed(f"umask 077; jq -r '\"header = \\\"Authorization: Bearer \" + .key + \"\\\"\"' {key_record} >{private}/workload-curl.conf")
+                _, discovery = machine.execute(f"curl --max-time 20 -sS -o /dev/null -w '%{{http_code}}' -K {private}/workload-curl.conf http://{llm_ip}:4000/v1/models")
+                assert discovery == "200", discovery
+                for override in ({"api_base": "http://10.89.38.1:19090/v1"},
+                                 {"api_base": "http://10.89.38.1:19090/v1", "api_key": "synthetic-override"}):
+                    attack = {"model": "fixture-model", "input": "probe", **override}
+                    curl_status, http_code = machine.execute(f"curl --max-time 30 -sS -o /dev/null -w '%{{http_code}}' -K {private}/workload-curl.conf -H 'Content-Type: application/json' --data-binary {shlex.quote(compact(attack))} http://{llm_ip}:4000/v1/responses")
+                    assert curl_status == 0 and http_code in ("401", "403"), (curl_status, http_code)
+                    machine.fail(f"test -e {private}/provider-probe-hit")
+                machine.succeed(f"kill $(cat {private}/provider-probe.pid)")
                 for secret in ("provider-key", "workload-key", "masterKey"):
                     machine.succeed(f"if grep -Flf {private}/{secret} {private}/admin-operations.json {private}/admin-incus.log {private}/gateway-connect.trace >/dev/null; then exit 1; else test $? -eq 1; fi")
                 machine.succeed(f"incus file push {private}/gateway-model-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
