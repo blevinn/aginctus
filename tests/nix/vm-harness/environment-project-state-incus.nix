@@ -253,6 +253,10 @@ pkgs.testers.runNixOSTest {
             candidate["herdr"] = {"instanceName": "fixture-herdr", "imageFingerprint": image,
                                   "storagePool": "default", "managementNetwork": "state-mgmt", "allowStateBootstrap": True}
         else:
+            candidate["selectedWorkloads"] = ["gateway-client"]
+            candidate["workloads"] = [{"id": "gateway-client", "instanceName": "gateway-client", "instanceType": "container",
+                                       "imageFingerprint": image, "profiles": [], "ensureRunning": True,
+                                       "native": {"runtime": "fixture", "storagePool": "default", "managementNetwork": "state-mgmt"}}]
             candidate["gateway"] = {"managementNetwork": gateway_network, "egressNetwork": "", "egressIPv4": "",
                                     "rootPool": "default", "databasePool": "default",
                                     "postgres": gateway_image("worker-guest", image, "library/postgres", "a"),
@@ -464,6 +468,25 @@ pkgs.testers.runNixOSTest {
                 machine.succeed(f"jq --argjson grant {shlex.quote(compact(model_grant))} '.grants += [$grant]' {private}/gateway-execution.json >{private}/gateway-model-policy.json",
                                 f"incus file push {private}/gateway-model-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
                 assert json.loads(machine.succeed(register, timeout=180))["verified"]
+                key_grants = [{**model_grant, "operation": op} for op in ("gateway-key-issue", "gateway-key-revoke")]
+                machine.succeed(f"jq --argjson grants {shlex.quote(compact(key_grants))} '.grants += $grants' {private}/gateway-model-policy.json >{private}/gateway-key-policy.json",
+                                f"incus file push {private}/gateway-key-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                issue = command + "key-issue" + args
+                machine.fail(issue + " unselected fixture-model")
+                issued = json.loads(machine.succeed(issue + " gateway-client fixture-model", timeout=180))
+                assert issued["verified"] and issued["keyAlias"].startswith("aginctus-")
+                revoke = command + "key-revoke" + args + " gateway-client fixture-model " + shlex.quote(issued["keyAlias"])
+                key_record = f"{gateway_dir}/gateway-client-{issued['keyAlias']}-key.json"
+                machine.succeed(f"umask 077; jq -er .key {key_record} >{private}/workload-key",
+                                f"incus query '/1.0/operations?recursion=1' >{private}/admin-operations.json",
+                                f"journalctl -u incus.service --no-pager >{private}/admin-incus.log")
+                for secret in ("provider-key", "workload-key", "masterKey"):
+                    machine.succeed(f"if grep -Flf {private}/{secret} {private}/admin-operations.json {private}/admin-incus.log {private}/gateway-connect.trace >/dev/null; then exit 1; else test $? -eq 1; fi")
+                machine.succeed(f"incus file push {private}/gateway-model-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                machine.fail(revoke)
+                machine.succeed(f"incus file push {private}/gateway-key-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                assert json.loads(machine.succeed(revoke, timeout=180))["verified"]
+                machine.succeed(f"test -f {key_record}.revoked")
             incarnations = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip()
                             for name in (pg, llm)]
             stop = command + "stop" + args
