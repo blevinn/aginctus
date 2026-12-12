@@ -6,7 +6,7 @@
 }:
 let
   # One locked Go module graph shared by all independently built commands.
-  vendorHash = "sha256-0k7OkHckPVEZEbFkQ1ojBbIEc7Lj0nvfWsYWOy18AdI=";
+  vendorHash = "sha256-YVdK8SoGdHE/J11I7G9869xSozmd5vvcr1UUjwMsEz0=";
 in
 {
   aginctusCli = pkgs.buildGoModule {

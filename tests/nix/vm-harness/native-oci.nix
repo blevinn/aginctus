@@ -13,7 +13,7 @@ let
     pname = "aginctus-native-oci-spike";
     version = "0";
     src = self;
-    vendorHash = "sha256-0k7OkHckPVEZEbFkQ1ojBbIEc7Lj0nvfWsYWOy18AdI=";
+    vendorHash = "sha256-YVdK8SoGdHE/J11I7G9869xSozmd5vvcr1UUjwMsEz0=";
     doCheck = false;
     buildPhase = ''
       runHook preBuild
