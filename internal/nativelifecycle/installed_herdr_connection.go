@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"reflect"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -84,7 +84,8 @@ func connectionAction(command []string) string {
 func verifyConnectionGuest(i *api.Instance, project, name, fingerprint string, at time.Time, markers map[string]string, devices map[string]map[string]string) bool {
 	if i == nil || i.Project != project || i.Name != name || i.Type != "container" || i.Status != "Running" ||
 		i.Stateful || i.Ephemeral || at.IsZero() || !i.CreatedAt.Equal(at) || len(i.Profiles) != 0 ||
-		i.Config["volatile.base_image"] != fingerprint || !reflect.DeepEqual(i.Devices, devices) || !reflect.DeepEqual(i.ExpandedDevices, devices) {
+		i.Config["volatile.base_image"] != fingerprint || !maps.EqualFunc(i.Devices, devices, maps.Equal[map[string]string, map[string]string]) ||
+		!maps.EqualFunc(i.ExpandedDevices, devices, maps.Equal[map[string]string, map[string]string]) {
 		return false
 	}
 	for key, value := range markers {
@@ -108,9 +109,13 @@ func verifyConnectionGuest(i *api.Instance, project, name, fingerprint string, a
 // No default-project fallback, host shell, private-key export or auto-rotation.
 func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, herdrGrantPath, project, id, revision, workloadID string, workloadAt, herdrAt, volumeAt time.Time) (operationID string, err error) {
 	wg, err := environment.ReadWorkloadHostGrant(workloadGrantPath)
-	if err != nil { return "", errConnectionUnverified }
+	if err != nil {
+		return "", errConnectionUnverified
+	}
 	hg, err := environment.ReadWorkloadHostGrant(herdrGrantPath)
-	if err != nil { return "", errConnectionUnverified }
+	if err != nil {
+		return "", errConnectionUnverified
+	}
 	operator, err := environment.ReadRestrictedOperatorReadConfig(configPath)
 	if err != nil || project != operator.Project || wg.Project != project || hg.Project != project ||
 		wg.EnvironmentID != id || hg.EnvironmentID != id || wg.WorkloadID != workloadID || hg.WorkloadID != "herdr-client" ||
@@ -119,10 +124,14 @@ func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, h
 		return "", errConnectionUnverified
 	}
 	sdk, err := environment.OpenExplicitRestrictedIncusProject(ctx, operator.Connection())
-	if err != nil { return "", errConnectionUnverified }
+	if err != nil {
+		return "", errConnectionUnverified
+	}
 	defer sdk.Disconnect()
 	session, c, closeReads, err := environment.OpenProjectExecution(ctx, operator, project, id, revision, workloadID, "herdr-connect")
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	defer closeReads()
 	operationID = session.ID()
 	defer func() {
@@ -148,10 +157,10 @@ func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, h
 	}
 	v := statevolume.Volume{Pool: hg.Pool, Instance: hg.Instance, Class: "system", Project: project, EnvironmentID: id}
 	common := func(g environment.WorkloadHostGrant) map[string]map[string]string {
-		return map[string]map[string]string{"root": {"type":"disk","path":"/","pool":g.Pool}, "management":{"type":"nic","network":g.Bridge,"name":"eth0"}}
+		return map[string]map[string]string{"root": {"type": "disk", "path": "/", "pool": g.Pool}, "management": {"type": "nic", "network": g.Bridge, "name": "eth0"}}
 	}
 	hd, wd := common(hg), common(wg)
-	hd["state_system"] = map[string]string{"type":"disk","pool":hg.Pool,"source":v.Name(),"path":"/var/lib/aginctus/state/system"}
+	hd["state_system"] = map[string]string{"type": "disk", "pool": hg.Pool, "source": v.Name(), "path": "/var/lib/aginctus/state/system"}
 	guard := func(ctx context.Context) error {
 		nowW, werr := environment.ReadWorkloadHostGrant(workloadGrantPath)
 		nowH, herr := environment.ReadWorkloadHostGrant(herdrGrantPath)
@@ -169,8 +178,8 @@ func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, h
 		wi, _, werr := sdk.GetInstance(wg.Instance)
 		volume, _, verr := sdk.GetStoragePoolVolume(v.Pool, "custom", v.Name())
 		if herr != nil || werr != nil || verr != nil || statevolume.Verify(v, volume) != nil || !volume.CreatedAt.Equal(volumeAt) || len(volume.UsedBy) != 1 ||
-			!verifyConnectionGuest(hi,project,hg.Instance,h.ImageFingerprint,herdrAt,map[string]string{"user.aginctus.managed":"true","user.aginctus.resource":"infrastructure","user.aginctus.role":"herdr-client","user.aginctus.environment-id":id},hd) ||
-			!verifyConnectionGuest(wi,project,wg.Instance,fingerprint,workloadAt,map[string]string{"user.aginctus.managed":"true","user.aginctus.resource":"workload","user.aginctus.role":"agent-workload","user.aginctus.runtime":"opencode","user.aginctus.workload":workloadID,"user.aginctus.environment-id":id},wd) {
+			!verifyConnectionGuest(hi, project, hg.Instance, h.ImageFingerprint, herdrAt, map[string]string{"user.aginctus.managed": "true", "user.aginctus.resource": "infrastructure", "user.aginctus.role": "herdr-client", "user.aginctus.environment-id": id}, hd) ||
+			!verifyConnectionGuest(wi, project, wg.Instance, fingerprint, workloadAt, map[string]string{"user.aginctus.managed": "true", "user.aginctus.resource": "workload", "user.aginctus.role": "agent-workload", "user.aginctus.runtime": "opencode", "user.aginctus.workload": workloadID, "user.aginctus.environment-id": id}, wd) {
 			return errConnectionUnverified
 		}
 		return ctx.Err()
@@ -184,18 +193,26 @@ func ConnectInstalledHerdr(ctx context.Context, configPath, workloadGrantPath, h
 			return "", -1, errConnectionUnverified
 		}
 		output, status, err := scopedGuestExec(ctx, sdk, instance, stdin, command)
-		if guard(ctx) != nil { return "", -1, errConnectionUnverified }
-		if err == nil && action != "" && session.MarkApplied(ctx) != nil { return "", -1, errConnectionUnverified }
+		if guard(ctx) != nil {
+			return "", -1, errConnectionUnverified
+		}
+		if err == nil && action != "" && session.MarkApplied(ctx) != nil {
+			return "", -1, errConnectionUnverified
+		}
 		return output, status, err
 	}
-	target := herdrops.ConnectionTarget{ClientName:hg.Instance, WorkloadName:wg.Instance, WorkloadID:workloadID}
-	actions := herdrops.Actions{AuthorizeExec:exec, TrustExec:exec, MachineExec:exec,
-		CheckRunningPair:func(ctx context.Context, client,name,logical string)error{
-			if client!=hg.Instance || name!=wg.Instance || logical!=workloadID{return errConnectionUnverified}
+	target := herdrops.ConnectionTarget{ClientName: hg.Instance, WorkloadName: wg.Instance, WorkloadID: workloadID}
+	actions := herdrops.Actions{AuthorizeExec: exec, TrustExec: exec, MachineExec: exec,
+		CheckRunningPair: func(ctx context.Context, client, name, logical string) error {
+			if client != hg.Instance || name != wg.Instance || logical != workloadID {
+				return errConnectionUnverified
+			}
 			return guard(ctx)
 		}}
-	if err := herdrops.AuthorizeTarget(ctx,target,actions); err != nil { return operationID, errConnectionUnverified }
-	if err := herdrops.RegisterTarget(ctx,target,actions,func(ctx context.Context)error{return herdrops.PinTarget(ctx,target,actions)}); err != nil {
+	if err := herdrops.AuthorizeTarget(ctx, target, actions); err != nil {
+		return operationID, errConnectionUnverified
+	}
+	if err := herdrops.RegisterTarget(ctx, target, actions, func(ctx context.Context) error { return herdrops.PinTarget(ctx, target, actions) }); err != nil {
 		return operationID, errConnectionUnverified
 	}
 	return operationID, guard(ctx)
