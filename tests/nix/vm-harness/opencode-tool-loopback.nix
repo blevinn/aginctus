@@ -5,6 +5,7 @@
   self,
   nixpkgs,
   system,
+  opencodePackage,
 }:
 let
   pkgs = import nixpkgs { inherit system; };
@@ -36,7 +37,7 @@ pkgs.testers.runNixOSTest {
       environment.systemPackages = [
         pkgs.go
         pkgs.python3
-        pkgs.opencode
+        opencodePackage
       ];
     };
   testScript = ''
@@ -51,7 +52,7 @@ pkgs.testers.runNixOSTest {
       "env AGINCTUS_TESTENV_TOOL_WORKER=DISPOSABLE_VM_ONLY "
       "${pkgs.python3}/bin/python3 "
       "${toolsFixture}/plugins/opencode/guest/test_real_runtime.py "
-      "${pkgs.opencode}/bin/opencode --execute-tools"
+      "${opencodePackage}/bin/opencode --execute-tools"
     )
   '';
 }
