@@ -156,7 +156,8 @@ class ManagedRegressionTests(unittest.TestCase):
 
     def test_managed_dispatch_denies_unavailable_scenarios(self):
         with (
-            patch.object(regression, "run_scenario", return_value=0) as run,
+            patch.object(regression, "collect_scenario", return_value={"status": "pass"}) as run,
+            patch.object(regression, "finish", return_value=0),
             contextlib.redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(runner.main(["managed-test", "native-instance"]), 0)
@@ -195,7 +196,8 @@ class ManagedRegressionTests(unittest.TestCase):
 
     def test_runner_dispatches_only_fixed_regression(self):
         with (
-            patch.object(regression, "run", return_value=0) as run,
+            patch.object(regression, "collect", return_value={"status": "pass"}) as run,
+            patch.object(regression, "finish", return_value=0),
             contextlib.redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(runner.main(["managed-regression"]), 0)

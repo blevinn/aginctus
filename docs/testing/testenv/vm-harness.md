@@ -72,9 +72,11 @@ nix develop -c just testenv-dev-native-instance
 nix develop -c just testenv-dev-native-joined-lifecycle
 ```
 
-These fixed tests obtain the Nix Git-flake source store path, evaluate the
-snapshot as an explicit path flake with lock updates/writes disabled, and
-build only the selected derivation. Track new files in Git for Nix to
+These fixed tests materialize the Nix Git-flake source with `nix flake archive`
+(with a ten-minute client timeout), rather than assuming a metadata path exists.
+Archiving may fetch pinned input sources into the normal local store. They then
+evaluate the snapshot as an explicit path flake with lock updates/writes disabled,
+and build only the selected derivation. Track new files in Git for Nix to
 include them; untracked files are not part of the Git-flake snapshot.
 The development report identifies the exact snapshot and its lock digest;
 the checkout HEAD and dirty status are observations made before snapshotting,
@@ -148,7 +150,11 @@ and output, validated receipts, outcome and observed freshness. Progress
 and build diagnostics go to stderr, not the JSON report. Each managed CLI run
 also saves the same bounded JSON in the worktree's private
 `.vm-harness-results/managed-<run-id>/managed-report.json` and prints the path
-on stderr. A retention failure returns nonzero. Raw logs are not retained;
+on stderr. Publication occurs after the isolated client context exits. The
+CLI report's `client_scratch_cleanup` is `pass` only when the exact allocated
+client directory is observed absent; residual or unverifiable scratch fails
+the invocation. This does not establish process or daemon-owned VM/disk
+absence. A retention failure returns nonzero. Raw logs are not retained;
 these copies do not establish independent host teardown or worker admission.
 Remove old managed report directories as needed; no automatic pruning of
 other worktrees or Nix store objects is performed. During the managed build
@@ -156,7 +162,7 @@ stage, interrupting the launcher (SIGINT or SIGTERM) requests cancellation
 of its own isolated local build-client process group, with bounded TERM/KILL
 waiting. The runner records failure, not success. This does not establish
 that daemon-owned builders or VMs have stopped; do not kill host Nix or
-Incus processes to compensate. Snapshot metadata and derivation evaluation also use bounded local clients
+Incus processes to compensate. Source archiving and derivation evaluation also use bounded local clients
 and retain stage-specific interruption reports. Git provenance capture,
 interruption outside the Nix client stages, abrupt SIGKILL/host loss and
 independent daemon-side cleanup are separate recovery concerns. A cache hit is a successful derivation result

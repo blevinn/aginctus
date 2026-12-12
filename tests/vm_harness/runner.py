@@ -228,8 +228,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "managed-regression":
         if args.scenario is not None:
             parser.error("managed-regression uses a fixed suite, not a scenario argument")
-        with managed_environment.isolated_client(clean_environment(dict(os.environ))) as env:
-            return managed_regression.run(ROOT, env, lambda: capture_provenance(env), retain=True)
+        report = managed_environment.collect_with_cleanup(
+            clean_environment(dict(os.environ)),
+            lambda env: managed_regression.collect(ROOT, env, lambda: capture_provenance(env)),
+            profile="managed_fixture_regression",
+            targets=tuple(target for target, _, _ in managed_regression.SUITE),
+        )
+        return managed_regression.finish(ROOT, report, retain=True)
     if args.mode in ("managed-test", "managed-development"):
         if (
             args.scenario not in managed_regression.MANAGED_SCENARIOS
@@ -237,10 +242,18 @@ def main(argv: list[str] | None = None) -> int:
             or args.scenario in NETWORKED_SCENARIOS
         ):
             parser.error("managed scenario unavailable")
-        with managed_environment.isolated_client(clean_environment(dict(os.environ))) as env:
-            if args.mode == "managed-development":
-                return managed_development.run(ROOT, env, lambda: capture_provenance(env), args.scenario, retain=True)
-            return managed_regression.run_scenario(ROOT, env, lambda: capture_provenance(env), args.scenario, retain=True)
+        if args.mode == "managed-development":
+            collect = managed_development.collect
+            profile = "managed_fixture_development"
+        else:
+            collect = managed_regression.collect_scenario
+            profile = "managed_fixture_scenario"
+        report = managed_environment.collect_with_cleanup(
+            clean_environment(dict(os.environ)),
+            lambda env: collect(ROOT, env, lambda: capture_provenance(env), args.scenario),
+            profile=profile, targets=(managed_regression.MANAGED_SCENARIOS[args.scenario],),
+        )
+        return managed_regression.finish(ROOT, report, retain=True)
     if args.scenario is None:
         parser.error("test and debug require a scenario")
 
