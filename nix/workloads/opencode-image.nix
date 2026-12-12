@@ -5,6 +5,7 @@
   system,
   herdrPackage,
   sshAuthorizeHelper,
+  opencodePackage,
 }:
 let
   # Bundle the OpenCode guest Python scripts into a single store
@@ -20,7 +21,7 @@ let
   '';
 
   # Scoped source patch for the flake-pinned CLI event-consumer join.
-  aginctusPinnedOpenCode = import ./patched-opencode.nix { inherit pkgs; };
+  aginctusPinnedOpenCode = import ./patched-opencode.nix { inherit opencodePackage; };
 
   # Runtime-only gateway configuration: no endpoint, model or key is
   # materialized into the Nix store. Herdr's PATH resolves this wrapper.

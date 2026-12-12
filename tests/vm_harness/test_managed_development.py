@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -55,6 +56,36 @@ class ManagedDevelopmentTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(json.loads(stdout.getvalue())["results"][0]["failure_stage"], "receipt")
 
+    def test_retains_success_and_interrupted_build_reports(self):
+        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario",))
+        record["source_revision"] = "unavailable"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for interrupted in (False, True):
+                with (
+                    self.subTest(interrupted=interrupted),
+                    patch.object(managed_development, "snapshot", return_value=(SOURCE, test_managed_regression.DIGEST)),
+                    patch.object(managed_development, "evaluate", return_value=test_managed_regression.DRV),
+                    patch.object(managed_development.managed, "build",
+                                 return_value=(test_managed_regression.OUTPUT, "fresh"),
+                                 side_effect=KeyboardInterrupt if interrupted else None),
+                    patch.object(managed_development.managed, "read_receipt", return_value=record),
+                    contextlib.redirect_stdout(io.StringIO()) as stdout,
+                    contextlib.redirect_stderr(io.StringIO()),
+                ):
+                    code = managed_development.run(
+                        root, {}, lambda: runner.Provenance(test_managed_regression.REVISION, True, test_managed_regression.DIGEST),
+                        "native-instance", retain=True,
+                    )
+                self.assertEqual(code, int(interrupted))
+                copies = list(root.glob(".vm-harness-results/managed-*/managed-report.json"))
+                self.assertEqual(len(copies), 2 if interrupted else 1)
+                self.assertIn(stdout.getvalue(), [path.read_text() for path in copies])
+                report = json.loads(stdout.getvalue())
+                if interrupted:
+                    self.assertEqual(report["results"][0]["failure_stage"], "build")
+                self.assertEqual(report["host_teardown"], "not_verified")
+
     def test_snapshot_rejects_non_store_path(self):
         with (
             patch.object(managed_development.subprocess, "run", return_value=subprocess.CompletedProcess(
@@ -84,6 +115,7 @@ class ManagedDevelopmentTests(unittest.TestCase):
                 with self.subTest(scenario=scenario), self.assertRaises(SystemExit):
                     runner.main(["managed-development", scenario])
         run.assert_called_once()
+        self.assertTrue(run.call_args.kwargs["retain"])
 
 
 if __name__ == "__main__":
