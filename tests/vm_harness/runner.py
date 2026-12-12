@@ -20,9 +20,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from . import evidence, managed_regression, preflight
+    from . import (
+        evidence,
+        managed_development,
+        managed_environment,
+        managed_regression,
+        preflight,
+    )
 else:
     import evidence
+    import managed_development
+    import managed_environment
     import managed_regression
     import preflight
 
@@ -210,7 +218,7 @@ def write_report(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("test", "debug", "managed-regression", "managed-test", "preflight"))
+    parser.add_argument("mode", choices=("test", "debug", "managed-regression", "managed-test", "preflight", "managed-development"))
     parser.add_argument("scenario", choices=tuple(SCENARIOS), nargs="?")
     args = parser.parse_args(argv)
     if args.mode == "preflight":
@@ -220,17 +228,32 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "managed-regression":
         if args.scenario is not None:
             parser.error("managed-regression uses a fixed suite, not a scenario argument")
-        env = clean_environment(dict(os.environ))
-        return managed_regression.run(ROOT, env, lambda: capture_provenance(env))
-    if args.mode == "managed-test":
+        report = managed_environment.collect_with_cleanup(
+            clean_environment(dict(os.environ)),
+            lambda env: managed_regression.collect(ROOT, env, lambda: capture_provenance(env)),
+            profile="managed_fixture_regression",
+            targets=tuple(target for target, _, _ in managed_regression.SUITE),
+        )
+        return managed_regression.finish(ROOT, report, retain=True)
+    if args.mode in ("managed-test", "managed-development"):
         if (
             args.scenario not in managed_regression.MANAGED_SCENARIOS
             or args.scenario in DISABLED_SCENARIOS
             or args.scenario in NETWORKED_SCENARIOS
         ):
             parser.error("managed scenario unavailable")
-        env = clean_environment(dict(os.environ))
-        return managed_regression.run_scenario(ROOT, env, lambda: capture_provenance(env), args.scenario)
+        if args.mode == "managed-development":
+            collect = managed_development.collect
+            profile = "managed_fixture_development"
+        else:
+            collect = managed_regression.collect_scenario
+            profile = "managed_fixture_scenario"
+        report = managed_environment.collect_with_cleanup(
+            clean_environment(dict(os.environ)),
+            lambda env: collect(ROOT, env, lambda: capture_provenance(env), args.scenario),
+            profile=profile, targets=(managed_regression.MANAGED_SCENARIOS[args.scenario],),
+        )
+        return managed_regression.finish(ROOT, report, retain=True)
     if args.scenario is None:
         parser.error("test and debug require a scenario")
 

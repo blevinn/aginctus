@@ -5,6 +5,9 @@
     # Stable NixOS 26.05. The generated flake.lock pins the exact revision.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
+    # Keep the existing OpenCode source derivation until its event-drain patch is ported.
+    opencode-nixpkgs.url = "github:NixOS/nixpkgs/774debe7a0d1b496e35677ad955a1011c6ff74f3";
+
     # Herdr's published flake is pinned through Aginctus's flake.lock.
     herdr.url = "github:herdrdev/herdr";
   };
@@ -14,6 +17,7 @@
       self,
       nixpkgs,
       herdr,
+      opencode-nixpkgs,
       ...
     }:
     let
@@ -23,6 +27,7 @@
       ];
 
       forAllSystems = nixpkgs.lib.genAttrs systems;
+      opencodePackageFor = system: (import opencode-nixpkgs { inherit system; }).opencode;
     in
     {
       nixosModules = {
@@ -106,6 +111,7 @@
           };
 
           opencodeBuild = import ./nix/workloads/opencode-image.nix {
+            opencodePackage = opencodePackageFor system;
             inherit
               pkgs
               nixpkgs
@@ -308,6 +314,7 @@
             toolTransport = true;
           };
           vm-harness-opencode-tool-loopback = import ./tests/nix/vm-harness/opencode-tool-loopback.nix {
+            opencodePackage = opencodePackageFor system;
             inherit self nixpkgs system;
           };
           # The Compose full-stack fixture is suspended pending the native port (#1115).

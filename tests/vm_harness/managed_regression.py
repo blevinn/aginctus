@@ -15,6 +15,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+if __package__:
+    from . import managed_process, managed_reports
+else:
+    import managed_process
+    import managed_reports
+
 SUITE = (
     ("vm-harness-native-instance", None, ()),
     ("testenv-disposable-worker-fixture", "worker-lifecycle", ()),
@@ -128,9 +134,9 @@ def store_path(value, *, derivation=False):
 
 
 def evaluate(root, env, target):
-    result = subprocess.run(
-        ["nix", "eval", "--no-update-lock-file", "--raw", f".#{target}.drvPath"],
-        cwd=root, env=env, capture_output=True, text=True, timeout=120, check=True,
+    result = managed_process.capture_client(
+        ["nix", "eval", "--no-update-lock-file", "--no-write-lock-file", "--raw", f".#{target}.drvPath"],
+        cwd=root, env=env,
     )
     return store_path(result.stdout, derivation=True)
 
@@ -147,21 +153,25 @@ def build(root, env, drv):
         "--option", "substitute", "true", "--max-jobs", "4", "--cores", "8",
         "--print-out-paths", "-L", drv + "^out",
     ]
-    with tempfile.TemporaryFile() as stdout, subprocess.Popen(
-        command, cwd=root, env=env, stdout=stdout, stderr=subprocess.PIPE,
-    ) as process:
+    with tempfile.TemporaryFile() as stdout, managed_process.interrupt_on_term():
+        process = subprocess.Popen(
+            command, cwd=root, env=env, stdout=stdout, stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
         try:
-            while line := process.stderr.readline(8192):
+            for line in managed_process.diagnostic_lines(process, timeout=90 * 60 + 15):
                 text = line.decode("utf-8", errors="replace")
                 sys.stderr.write(text)
                 if text.startswith(prefix):
                     saw_command |= "machine: must succeed:" in text
                     saw_completion |= "test script finished in" in text
-            if process.wait():
+            if process.returncode:
                 raise ValueError("fixture build failed")
         finally:
-            if process.poll() is None:
-                process.terminate()
+            try:
+                managed_process.stop_client(process)
+            finally:
+                process.stderr.close()
         stdout.seek(0)
         raw_output = stdout.read(4097)
         if len(raw_output) > 4096:
@@ -171,21 +181,42 @@ def build(root, env, drv):
     return output, freshness
 
 
-def run(root, env, provenance):
-    return _run(root, env, provenance, SUITE, "managed_fixture_regression")
+def finish(root, report, *, retain):
+    if retain:
+        try:
+            path = managed_reports.retain(root, report)
+            print(f"Managed evidence: {path}", file=sys.stderr)
+        except (OSError, ValueError):
+            print("FAIL: unable to retain managed report", file=sys.stderr)
+            report["status"] = "fail"
+            report.setdefault("failure_stage", "report")
+    print(json.dumps(report, sort_keys=True))
+    return 0 if report["status"] == "pass" else 1
 
 
-def run_scenario(root, env, provenance, scenario):
+def run(root, env, provenance, *, retain=False):
+    return finish(root, collect(root, env, provenance), retain=retain)
+
+
+def collect(root, env, provenance):
+    return _collect(root, env, provenance, SUITE, "managed_fixture_regression")
+
+
+def run_scenario(root, env, provenance, scenario, *, retain=False):
+    return finish(root, collect_scenario(root, env, provenance, scenario), retain=retain)
+
+
+def collect_scenario(root, env, provenance, scenario):
     target = MANAGED_SCENARIOS.get(scenario)
     if target is None:
         raise ValueError("managed scenario unavailable")
     selection = tuple(item for item in SUITE if item[:2] == (target, scenario))
     if len(selection) != 1:
         raise ValueError("managed scenario receipt contract unavailable")
-    return _run(root, env, provenance, selection, "managed_fixture_scenario")
+    return _collect(root, env, provenance, selection, "managed_fixture_scenario")
 
 
-def _run(root, env, provenance, suite, profile):
+def _collect(root, env, provenance, suite, profile):
     initial = provenance()
     revision = initial.git_revision
     digest = initial.flake_lock_sha256
@@ -200,8 +231,7 @@ def _run(root, env, provenance, suite, profile):
         or not isinstance(digest, str) or not HEX64.fullmatch(digest)
     ):
         report["failure_stage"] = "source"
-        print(json.dumps(report, sort_keys=True))
-        return 1
+        return report
     base_fingerprint = None
     for entry, (target, scenario, extra) in zip(report["results"], suite, strict=True):
         stage = "source"
@@ -235,5 +265,4 @@ def _run(root, env, provenance, suite, profile):
             break
     if all(entry["status"] == "pass" for entry in report["results"]):
         report["status"] = "pass"
-    print(json.dumps(report, sort_keys=True))
-    return 0 if report["status"] == "pass" else 1
+    return report

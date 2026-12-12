@@ -69,6 +69,8 @@ func SanitizeEnv(in []string) []string {
 			values[item[:index]] = item[index+1:]
 		}
 	}
+	// Progress belongs to the developer coordinator, not suite subprocesses.
+	delete(values, "AGINCTUS_CHECK_PROGRESS")
 	for key, value := range map[string]string{
 		"AGINCTUS_INCUS_INTEGRATION":     "0",
 		"AGINCTUS_INCUS_DISPOSABLE":      "NO",
@@ -234,6 +236,12 @@ func runSuite(ctx context.Context, root string, suite catalog.Suite, safeEnv []s
 // Run invokes only the fixed hermetic catalog. Failure of one suite does not
 // prevent subsequent independent suite reporting, as in the existing v1 runner.
 func Run(ctx context.Context, root string, inheritedEnv []string, verbose bool, diagnostic io.Writer) Report {
+	return RunWithProgress(ctx, root, inheritedEnv, verbose, diagnostic, nil)
+}
+
+// RunWithProgress optionally emits bounded stage records from the fixed catalog.
+// Progress never contains child output and does not change the report or result.
+func RunWithProgress(ctx context.Context, root string, inheritedEnv []string, verbose bool, diagnostic, progress io.Writer) Report {
 	if diagnostic == nil {
 		diagnostic = io.Discard
 	}
@@ -242,7 +250,14 @@ func Run(ctx context.Context, root string, inheritedEnv []string, verbose bool, 
 	report := Report{SchemaVersion: 1, Profile: "hermetic", Results: make([]Result, 0, len(suites))}
 	env := SanitizeEnv(inheritedEnv)
 	for _, suite := range suites {
+		if progress != nil {
+			_, _ = fmt.Fprintf(progress, "[hermetic suite] start id=%s\n", suite.ID)
+		}
 		result := runSuite(ctx, root, suite, env, verbose, diagnostic)
+		if progress != nil {
+			_, _ = fmt.Fprintf(progress, "[hermetic suite] end id=%s status=%s duration_ms=%d\n",
+				result.ID, result.Status, result.DurationMS)
+		}
 		report.Results = append(report.Results, result)
 		switch result.Status {
 		case "pass":
