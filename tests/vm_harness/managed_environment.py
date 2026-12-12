@@ -15,9 +15,9 @@ else:
 
 
 @contextlib.contextmanager
-def isolated_client(environment):
+def isolated_client(environment, *, parent=None):
     """Use a unique home and cache for this invocation without changing os.environ."""
-    with tempfile.TemporaryDirectory(prefix="aginctus-managed-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="aginctus-managed-", dir=parent) as scratch:
         root = Path(scratch)
         paths = {
             "HOME": "home",
@@ -57,7 +57,7 @@ def collect_with_cleanup(environment, collect, *, profile, targets):
     try:
         with managed_capacity.acquire():
             slot = "acquired"
-            with isolated_client(environment) as env:
+            with isolated_client(environment, parent=managed_capacity.SLOT_ROOT) as env:
                 scratch = Path(env["HOME"]).parent
                 report = collect(env)
     except managed_capacity.CapacityUnavailable:

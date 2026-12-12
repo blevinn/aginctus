@@ -24,6 +24,7 @@ if __package__:
         evidence,
         managed_development,
         managed_environment,
+        managed_recovery,
         managed_regression,
         preflight,
     )
@@ -31,6 +32,7 @@ else:
     import evidence
     import managed_development
     import managed_environment
+    import managed_recovery
     import managed_regression
     import preflight
 
@@ -218,9 +220,13 @@ def write_report(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("test", "debug", "managed-regression", "managed-test", "preflight", "managed-development"))
+    parser.add_argument("mode", choices=("test", "debug", "managed-regression", "managed-test", "preflight", "managed-development", "managed-recovery"))
     parser.add_argument("scenario", choices=tuple(SCENARIOS), nargs="?")
     args = parser.parse_args(argv)
+    if args.mode == "managed-recovery":
+        if args.scenario is not None:
+            parser.error("managed-recovery does not take a scenario")
+        return managed_recovery.run()
     if args.mode == "preflight":
         if args.scenario is not None:
             parser.error("preflight does not take a scenario")

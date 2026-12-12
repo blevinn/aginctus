@@ -133,6 +133,22 @@ snapshotting, evaluating or building. Reports distinguish `client_slot`
 process exit, including abrupt death. This limits cooperative launcher
 invocations, not daemon-owned work after client exit, other UIDs, other
 mount namespaces, or arbitrary Nix jobs. It is not a memory/disk quota.
+Managed CLI scratch now lives under that same private coordination root,
+not the caller's inherited temporary-directory selection. A terminated
+launcher may leave a private `aginctus-managed-` directory there. Inspect
+without deleting anything (the existing stable slot files may be created):
+
+```sh
+nix develop -c python3 tests/vm_harness/runner.py managed-recovery
+```
+
+The bounded inventory obtains both cooperative slots before inspection;
+busy, malformed or incomplete inventory and any residual scratch candidate
+return nonzero. Candidates are not a proof of ownership or safe deletion.
+No automatic recursive removal, PID-based killing, or Nix store cleanup
+is performed. Independently verify associated clients/builds have stopped
+before operator-directed cleanup. The inventory does not cover old scratch
+outside this root or daemon-owned resources, and does not establish host teardown.
 No ordinary VM test or MCP execution default changes. See the
 [worker fixture runbook](testenv-incus-vm-image.md) for prerequisites.
 
