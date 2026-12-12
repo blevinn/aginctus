@@ -76,6 +76,8 @@ jobs:
 
       - name: hermetic suites (structured JSON)
         id: aggregate
+        env:
+          AGINCTUS_CHECK_PROGRESS: '1'
         run: |
           set -euo pipefail
           # Keep lightweight evidence in the live job log even if the runner
@@ -84,10 +86,17 @@ jobs:
             printf '\n[hermetic runner resources] %s\n' "$(date -u +'%FT%TZ')"
             df -Pk /nix "$RUNNER_TEMP" || :
             awk '/^MemAvailable:|^MemTotal:/{ print }' /proc/meminfo || :
+            printf 'top process RSS (KiB; not additive):\n'
+            LC_ALL=C ps -e -o rss= -o comm= --sort=-rss | LC_ALL=C awk '
+              NF == 2 && $1 ~ /^[0-9]+$/ && length($1) <= 12 &&
+                $2 ~ /^[A-Za-z0-9_.+][A-Za-z0-9_.+-]*$/ && rows < 5 {
+                  printf "  %s %s\n", $1, substr($2, 1, 40)
+                  ++rows
+                }' || :
           }
           runner_resources >&2
           (
-            while sleep 60 </dev/null >/dev/null 2>&1; do
+            while sleep 15 </dev/null >/dev/null 2>&1; do
               runner_resources >&2
             done
           ) &
