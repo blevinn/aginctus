@@ -15,6 +15,14 @@ SOURCE = Path("/nix/store/" + "c" * 32 + "-source")
 
 
 class ManagedDevelopmentTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        slot_root = Path(temporary.name) / "slots"
+        slots = patch.object(runner.managed_environment.managed_capacity, "SLOT_ROOT", slot_root)
+        slots.start()
+        self.addCleanup(slots.stop)
+
     def test_dirty_checkout_uses_snapshot_not_mutable_worktree(self):
         record = test_managed_regression.receipt("native-instance", ("native_instance_scenario",))
         record["source_revision"] = "unavailable"

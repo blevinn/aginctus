@@ -121,6 +121,16 @@ runner is permitted. The worker scenario plan reports `managed_target`
 separately from the legacy batch target and remains `not_admitted` for
 persistent worker admission; local authorized batch availability is not
 that admission.
+Managed CLI invocations share two nonblocking cooperative slots per Unix UID
+across worktrees on the same host and /tmp mount. The private
+`/tmp/aginctus-managed-slots-<uid>` directory contains two empty stable lock
+files; never unlink the files while launchers may be running. A third
+invocation returns a retained failure at `client_capacity`, without
+snapshotting, evaluating or building. Reports distinguish `client_slot`
+(acquired, busy or not_verified) from agent admission. Locks release on
+process exit, including abrupt death. This limits cooperative launcher
+invocations, not daemon-owned work after client exit, other UIDs, other
+mount namespaces, or arbitrary Nix jobs. It is not a memory/disk quota.
 No ordinary VM test or MCP execution default changes. See the
 [worker fixture runbook](testenv-incus-vm-image.md) for prerequisites.
 
