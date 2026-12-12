@@ -78,6 +78,21 @@ jobs:
         id: aggregate
         run: |
           set -euo pipefail
+          # Keep lightweight evidence in the live job log even if the runner
+          # stops before the coordinator writes its final JSON report.
+          runner_resources() {
+            printf '\n[hermetic runner resources] %s\n' "$(date -u +'%FT%TZ')"
+            df -Pk /nix "$RUNNER_TEMP" || :
+            awk '/^MemAvailable:|^MemTotal:/{ print }' /proc/meminfo || :
+          }
+          runner_resources >&2
+          (
+            while sleep 60 </dev/null >/dev/null 2>&1; do
+              runner_resources >&2
+            done
+          ) &
+          diagnostics_pid=$!
+          trap 'kill "$diagnostics_pid" 2>/dev/null || :; wait "$diagnostics_pid" 2>/dev/null || :' EXIT
           # tee preserves the result even on failure; pipefail retains status.
           # Keep stdout as JSON, never merge raw subprocess stderr into it.
           nix --quiet develop --no-update-lock-file -c just check report-json | tee "$RUNNER_TEMP/check-ci.json"
