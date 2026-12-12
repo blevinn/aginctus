@@ -60,7 +60,7 @@ pkgs.testers.runNixOSTest {
     networking.nftables.enable = true;
     networking.firewall.interfaces.state-mgmt.allowedTCPPorts = [ 8443 ];
     networking.firewall.interfaces.gateway-mgmt = {
-      allowedTCPPorts = [ 53 ];
+      allowedTCPPorts = [ 53 19090 ];
       allowedUDPPorts = [
         53
         67
@@ -253,6 +253,10 @@ pkgs.testers.runNixOSTest {
             candidate["herdr"] = {"instanceName": "fixture-herdr", "imageFingerprint": image,
                                   "storagePool": "default", "managementNetwork": "state-mgmt", "allowStateBootstrap": True}
         else:
+            candidate["selectedWorkloads"] = ["gateway-client"]
+            candidate["workloads"] = [{"id": "gateway-client", "instanceName": "gateway-client", "instanceType": "container",
+                                       "imageFingerprint": image, "profiles": [], "ensureRunning": True,
+                                       "native": {"runtime": "fixture", "storagePool": "default", "managementNetwork": "state-mgmt"}}]
             candidate["gateway"] = {"managementNetwork": gateway_network, "egressNetwork": "", "egressIPv4": "",
                                     "rootPool": "default", "databasePool": "default",
                                     "postgres": gateway_image("worker-guest", image, "library/postgres", "a"),
@@ -455,6 +459,72 @@ pkgs.testers.runNixOSTest {
             assert first_start["result"]["ready"] == [pg, llm]
             repeat_start = json.loads(machine.succeed(command + "start" + args, timeout=320))
             assert not repeat_start["result"].get("started") and repeat_start["result"]["ready"] == [pg, llm]
+            with subtest("register a synthetic model through installed gateway administration"):
+                machine.succeed(f"umask 077; (printf sk-; openssl rand -hex 32 | tr -d '\\n') >{private}/provider-key")
+                register = command + "model-register" + args + f" fixture-model openai/gpt-4o {private}/provider-key"
+                machine.fail(register)  # No separate model administration grant.
+                model_grant = {"peerSha256": fingerprint("member"), **binding, "environmentId": gateway_env,
+                               "revisionId": revisions[1]["id"], "workloadId": "gateway-credentials", "operation": "gateway-model-register"}
+                machine.succeed(f"jq --argjson grant {shlex.quote(compact(model_grant))} '.grants += [$grant]' {private}/gateway-execution.json >{private}/gateway-model-policy.json",
+                                f"incus file push {private}/gateway-model-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                assert json.loads(machine.succeed(register, timeout=180))["verified"]
+                key_grants = [{**model_grant, "operation": op} for op in ("gateway-key-issue", "gateway-key-revoke")]
+                machine.succeed(f"jq --argjson grants {shlex.quote(compact(key_grants))} '.grants += $grants' {private}/gateway-model-policy.json >{private}/gateway-key-policy.json",
+                                f"incus file push {private}/gateway-key-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                issue = command + "key-issue" + args
+                machine.fail(issue + " unselected fixture-model")
+                issued = json.loads(machine.succeed(issue + " gateway-client fixture-model", timeout=180))
+                assert issued["verified"] and issued["keyAlias"].startswith("aginctus-")
+                revoke = command + "key-revoke" + args + " gateway-client fixture-model " + shlex.quote(issued["keyAlias"])
+                key_record = f"{gateway_dir}/{revisions[1]['id']}-gateway-client-{issued['keyAlias']}-key.json"
+                machine.succeed(f"umask 077; jq -er .key {key_record} >{private}/workload-key",
+                                f"incus query '/1.0/operations?recursion=1' >{private}/admin-operations.json",
+                                f"journalctl -u incus.service --no-pager >{private}/admin-incus.log")
+                machine.succeed(f"incus file push {private}/workload-key {llm}/tmp/scoped-key {gateway_scope} --uid 0 --gid 0 --mode 0600")
+                key_info = ("import http.client,json,urllib.parse\n"
+                            "master=open('/run/aginctus/gateway/master-key').read().strip()\n"
+                            "key=open('/tmp/scoped-key').read().strip()\n"
+                            "c=http.client.HTTPConnection('127.0.0.1',4000,timeout=15)\n"
+                            "c.request('GET','/key/info?key='+urllib.parse.quote(key),headers={'Authorization':'Bearer '+master})\n"
+                            "r=c.getresponse(); assert r.status==200\n"
+                            "info=json.loads(r.read())['info']\n"
+                            "print(json.dumps({k:info.get(k) for k in ['models','max_budget','max_parallel_requests','rpm_limit','allowed_routes']}))\n")
+                limits = json.loads(machine.succeed(f"incus exec {llm} {gateway_scope} -- /app/.venv/bin/python -I -S -c " + shlex.quote(key_info)))
+                assert limits["models"] == ["fixture-model"] and limits["max_budget"] == 1, limits
+                assert limits["max_parallel_requests"] == 1 and limits["rpm_limit"] == 5, limits
+                assert limits["allowed_routes"] == ["llm_api_routes", "/v1/models"], limits
+                machine.succeed(f"incus exec {llm} {gateway_scope} -- rm /tmp/scoped-key")
+                server = ("from http.server import BaseHTTPRequestHandler,HTTPServer\n"
+                          "class H(BaseHTTPRequestHandler):\n"
+                          " def do_POST(self):\n"
+                          "  open('/run/state-test/provider-probe-hit','w').write('hit')\n"
+                          "  self.send_response(200); self.end_headers(); self.wfile.write(b'{}')\n"
+                          " def log_message(self,*args): pass\n"
+                          "HTTPServer(('10.89.38.1',19090),H).serve_forever()\n")
+                machine.succeed(f"printf '%s' {shlex.quote(server)} >{private}/provider-probe.py",
+                                f"${pkgs.python3}/bin/python3 {private}/provider-probe.py >{private}/provider-probe.log 2>&1 & echo $! >{private}/provider-probe.pid")
+                machine.wait_until_succeeds("ss -lnt | grep -F '10.89.38.1:19090'", timeout=20)
+                probe = "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://10.89.38.1:19090/control', data=b'probe'), timeout=5).read()"
+                machine.succeed(f"incus exec {llm} {gateway_scope} -- /app/.venv/bin/python -I -S -c " + shlex.quote(probe),
+                                f"test -e {private}/provider-probe-hit", f"rm {private}/provider-probe-hit")
+                llm_ip = machine.succeed(f"incus list {llm} {gateway_scope} --format json | jq -er '.[0].state.network.eth0.addresses[] | select(.family == \"inet\") | .address'").strip()
+                machine.succeed(f"umask 077; jq -r '\"header = \\\"Authorization: Bearer \" + .key + \"\\\"\"' {key_record} >{private}/workload-curl.conf")
+                _, discovery = machine.execute(f"curl --max-time 20 -sS -o /dev/null -w '%{{http_code}}' -K {private}/workload-curl.conf http://{llm_ip}:4000/v1/models")
+                assert discovery == "200", discovery
+                for override in ({"api_base": "http://10.89.38.1:19090/v1"},
+                                 {"api_base": "http://10.89.38.1:19090/v1", "api_key": "synthetic-override"}):
+                    attack = {"model": "fixture-model", "input": "probe", **override}
+                    curl_status, http_code = machine.execute(f"curl --max-time 30 -sS -o /dev/null -w '%{{http_code}}' -K {private}/workload-curl.conf -H 'Content-Type: application/json' --data-binary {shlex.quote(compact(attack))} http://{llm_ip}:4000/v1/responses")
+                    assert curl_status == 0 and http_code in ("401", "403"), (curl_status, http_code)
+                    machine.fail(f"test -e {private}/provider-probe-hit")
+                machine.succeed(f"kill $(cat {private}/provider-probe.pid)")
+                for secret in ("provider-key", "workload-key", "masterKey"):
+                    machine.succeed(f"if grep -Flf {private}/{secret} {private}/admin-operations.json {private}/admin-incus.log {private}/gateway-connect.trace >/dev/null; then exit 1; else test $? -eq 1; fi")
+                machine.succeed(f"incus file push {private}/gateway-model-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                machine.fail(revoke)
+                machine.succeed(f"incus file push {private}/gateway-key-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                assert json.loads(machine.succeed(revoke, timeout=180))["verified"]
+                machine.fail(f"test -e {key_record}")
             incarnations = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip()
                             for name in (pg, llm)]
             stop = command + "stop" + args
