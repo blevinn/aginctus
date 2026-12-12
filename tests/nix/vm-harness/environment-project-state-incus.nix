@@ -480,6 +480,20 @@ pkgs.testers.runNixOSTest {
                 machine.succeed(f"umask 077; jq -er .key {key_record} >{private}/workload-key",
                                 f"incus query '/1.0/operations?recursion=1' >{private}/admin-operations.json",
                                 f"journalctl -u incus.service --no-pager >{private}/admin-incus.log")
+                machine.succeed(f"incus file push {private}/workload-key {llm}/tmp/scoped-key {gateway_scope} --uid 0 --gid 0 --mode 0600")
+                key_info = ("import http.client,json,urllib.parse\n"
+                            "master=open('/run/aginctus/gateway/master-key').read().strip()\n"
+                            "key=open('/tmp/scoped-key').read().strip()\n"
+                            "c=http.client.HTTPConnection('127.0.0.1',4000,timeout=15)\n"
+                            "c.request('GET','/key/info?key='+urllib.parse.quote(key),headers={'Authorization':'Bearer '+master})\n"
+                            "r=c.getresponse(); assert r.status==200\n"
+                            "info=json.loads(r.read())['info']\n"
+                            "print(json.dumps({k:info.get(k) for k in ['models','max_budget','max_parallel_requests','rpm_limit','allowed_routes']}))\n")
+                limits = json.loads(machine.succeed(f"incus exec {llm} {gateway_scope} -- /app/.venv/bin/python -I -S -c " + shlex.quote(key_info)))
+                assert limits["models"] == ["fixture-model"] and limits["max_budget"] == 1, limits
+                assert limits["max_parallel_requests"] == 1 and limits["rpm_limit"] == 5, limits
+                assert limits["allowed_routes"] == ["llm_api_routes", "/v1/models"], limits
+                machine.succeed(f"incus exec {llm} {gateway_scope} -- rm /tmp/scoped-key")
                 server = ("from http.server import BaseHTTPRequestHandler,HTTPServer\n"
                           "class H(BaseHTTPRequestHandler):\n"
                           " def do_POST(self):\n"
