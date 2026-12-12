@@ -15,6 +15,14 @@ from tests.vm_harness import managed_environment, runner
 
 
 class ManagedEnvironmentTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        slot_root = Path(temporary.name) / "slots"
+        slots = patch.object(runner.managed_environment.managed_capacity, "SLOT_ROOT", slot_root)
+        slots.start()
+        self.addCleanup(slots.stop)
+
     def test_overlapping_invocations_have_private_disjoint_scratch(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
@@ -107,6 +115,23 @@ class ManagedEnvironmentTests(unittest.TestCase):
         self.assertEqual(report["status"], "fail")
         self.assertEqual(report["client_scratch_cleanup"], "pass")
         self.assertEqual(report["results"], [{"target": "fixed", "status": "not_run"}])
+
+    def test_busy_capacity_does_not_start_collection(self):
+        capacity = managed_environment.managed_capacity
+        with (
+            capacity.acquire(), capacity.acquire(),
+            patch.object(managed_environment, "isolated_client") as isolated,
+        ):
+            report = managed_environment.collect_with_cleanup(
+                {}, lambda _env: self.fail("collection must not start"),
+                profile="managed_fixture_scenario", targets=("fixed",),
+            )
+            isolated.assert_not_called()
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["failure_stage"], "client_capacity")
+        self.assertEqual(report["client_slot"], "busy")
+        self.assertEqual(report["client_scratch_cleanup"], "not_verified")
+        self.assertEqual(report["agent_admission"], "not_verified")
 
     def test_exception_removes_only_owned_scratch(self):
         with (

@@ -8,6 +8,11 @@ import contextlib
 import tempfile
 from pathlib import Path
 
+if __package__:
+    from . import managed_capacity
+else:
+    import managed_capacity
+
 
 @contextlib.contextmanager
 def isolated_client(environment):
@@ -47,17 +52,25 @@ def collect_with_cleanup(environment, collect, *, profile, targets):
     scratch = None
     report = None
     failed = False
+    slot = "not_verified"
+    failure_stage = "client_environment"
     try:
-        with isolated_client(environment) as env:
-            scratch = Path(env["HOME"]).parent
-            report = collect(env)
+        with managed_capacity.acquire():
+            slot = "acquired"
+            with isolated_client(environment) as env:
+                scratch = Path(env["HOME"]).parent
+                report = collect(env)
+    except managed_capacity.CapacityUnavailable:
+        slot = "busy"
+        failure_stage = "client_capacity"
+        failed = True
     except (OSError, ValueError, KeyboardInterrupt):
         failed = True
     if report is None:
         report = {
             "schema_version": 1, "profile": profile, "status": "fail",
             "source_revision": "unavailable", "host_teardown": "not_verified",
-            "agent_admission": "not_verified", "failure_stage": "client_environment",
+            "agent_admission": "not_verified", "failure_stage": failure_stage,
             "results": [{"target": target, "status": "not_run"} for target in targets],
         }
     cleanup = "not_verified"
@@ -70,6 +83,7 @@ def collect_with_cleanup(environment, collect, *, profile, targets):
             cleanup = "not_verified"
         else:
             cleanup = "fail"
+    report["client_slot"] = slot
     report["client_scratch_cleanup"] = cleanup
     if failed or cleanup != "pass":
         if report["status"] == "pass":

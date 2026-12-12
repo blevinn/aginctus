@@ -42,6 +42,14 @@ def receipt(scenario, extra):
 
 
 class ManagedRegressionTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        slot_root = Path(temporary.name) / "slots"
+        slots = patch.object(runner.managed_environment.managed_capacity, "SLOT_ROOT", slot_root)
+        slots.start()
+        self.addCleanup(slots.stop)
+
     def test_all_receipt_contracts(self):
         for _, scenario, extra in regression.SUITE:
             if scenario is not None:
