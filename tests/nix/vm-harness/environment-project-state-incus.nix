@@ -455,6 +455,15 @@ pkgs.testers.runNixOSTest {
             assert first_start["result"]["ready"] == [pg, llm]
             repeat_start = json.loads(machine.succeed(command + "start" + args, timeout=320))
             assert not repeat_start["result"].get("started") and repeat_start["result"]["ready"] == [pg, llm]
+            with subtest("register a synthetic model through installed gateway administration"):
+                machine.succeed(f"umask 077; (printf sk-; openssl rand -hex 32 | tr -d '\\n') >{private}/provider-key")
+                register = command + "model-register" + args + f" fixture-model openai/gpt-4o {private}/provider-key"
+                machine.fail(register)  # No separate model administration grant.
+                model_grant = {"peerSha256": fingerprint("member"), **binding, "environmentId": gateway_env,
+                               "revisionId": revisions[1]["id"], "workloadId": "gateway-credentials", "operation": "gateway-model-register"}
+                machine.succeed(f"jq --argjson grant {shlex.quote(compact(model_grant))} '.grants += [$grant]' {private}/gateway-execution.json >{private}/gateway-model-policy.json",
+                                f"incus file push {private}/gateway-model-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+                assert json.loads(machine.succeed(register, timeout=180))["verified"]
             incarnations = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip()
                             for name in (pg, llm)]
             stop = command + "stop" + args
