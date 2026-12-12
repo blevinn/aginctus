@@ -153,7 +153,7 @@ coverage and failure behavior, without printing raw test output. Run
 | `test-shell` | `opencode-test.sh` and `opencode-live-adapter-test.sh`, using temporary fake adapters/hooks only |
 | `check-shell` | `bash -n` for every Git-tracked `*.sh` file, including the opt-in operator harnesses without executing them |
 | `check-markdown-links` | Offline local paths, images, references, and heading fragments in every Git-tracked `*.md` and `*.markdown` document |
-| `check-nix` | `nix --quiet flake check --no-build --no-update-lock-file`, then `nix --quiet flake check --no-update-lock-file` |
+| `check-nix` | `nix --quiet flake check --no-update-lock-file` |
 
 The Nix checks evaluate the flake and build the current system's lightweight
 NixOS module, gateway configuration parity, and workload socket alignment

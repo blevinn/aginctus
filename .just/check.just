@@ -76,7 +76,7 @@ shell:
 nix:
     # Full flake check already evaluates the flake before building outputs.
     # Avoid a duplicate full-tree evaluation pass in every CI run.
-    nix --quiet flake check --no-update-lock-file
+    if [ "${AGINCTUS_CHECK_NIX_PHASES:-}" = 1 ]; then nix --verbose --log-format raw flake check --no-update-lock-file; else nix --quiet flake check --no-update-lock-file; fi
 
 # Root-level ownership check; no repository mutation or network activity.
 [no-cd]

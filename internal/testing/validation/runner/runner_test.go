@@ -171,7 +171,7 @@ func TestCanceledSuiteIsAnErrorNotAFailure(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	result := runSuite(ctx, dir, catalog.HermeticSuites()[0], SanitizeEnv([]string{"PATH=" + dir}), false, nil)
+	result := runSuite(ctx, dir, catalog.HermeticSuites()[0], SanitizeEnv([]string{"PATH=" + dir}), false, nil, nil)
 	if result.Status != "error" || result.ExitCode != nil {
 		t.Fatalf("canceled suite was not reported as an error: %#v", result)
 	}
@@ -186,7 +186,7 @@ func TestCatalogTimeoutIsBoundedAndNotCallerControlled(t *testing.T) {
 	}
 	bad := suites[0]
 	bad.TimeoutSeconds = 0
-	result := runSuite(context.Background(), t.TempDir(), bad, nil, false, nil)
+	result := runSuite(context.Background(), t.TempDir(), bad, nil, false, nil, nil)
 	if result.Status != "error" || result.ExitCode != nil {
 		t.Fatalf("unbounded catalog timeout was accepted: %#v", result)
 	}
@@ -203,7 +203,7 @@ func TestSuiteDeadlineStopsRecipeChildren(t *testing.T) {
 	suite := catalog.HermeticSuites()[0]
 	suite.TimeoutSeconds = 1
 	start := time.Now()
-	result := runSuite(context.Background(), dir, suite, SanitizeEnv(os.Environ()), false, nil)
+	result := runSuite(context.Background(), dir, suite, SanitizeEnv(os.Environ()), false, nil, nil)
 	if result.Status != "error" || result.ExitCode != nil {
 		t.Fatalf("deadline was not an execution error: %#v", result)
 	}
