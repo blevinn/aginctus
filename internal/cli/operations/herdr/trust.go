@@ -94,11 +94,16 @@ func AuthorizeWorkload(ctx context.Context, cfg *config.Config, id string, actio
 	if client.Name == target.Name {
 		return fmt.Errorf("client and workload instance names must differ")
 	}
-	if err := actions.CheckRunningPair(ctx, client.Name, target.Name, target.ID); err != nil {
+	return AuthorizeTarget(ctx, ConnectionTarget{ClientName: client.Name, WorkloadName: target.Name, WorkloadID: target.ID}, actions)
+}
+
+func AuthorizeTarget(ctx context.Context, target ConnectionTarget, actions Actions) error {
+	if err := target.validate(); err != nil { return err }
+	if err := actions.CheckRunningPair(ctx, target.ClientName, target.WorkloadName, target.WorkloadID); err != nil {
 		return err
 	}
 
-	identity, _, err := actions.AuthorizeExec(ctx, client.Name, "", "aginctus-ssh-client-identity", "inspect")
+	identity, _, err := actions.AuthorizeExec(ctx, target.ClientName, "", "aginctus-ssh-client-identity", "inspect")
 	if err != nil {
 		return fmt.Errorf("client identity must already exist: %w", err)
 	}
@@ -107,7 +112,7 @@ func AuthorizeWorkload(ctx context.Context, cfg *config.Config, id string, actio
 		return err
 	}
 
-	installed, status, inspectErr := actions.AuthorizeExec(ctx, target.Name, "", "aginctus-ssh-authorize", "inspect", "agent")
+	installed, status, inspectErr := actions.AuthorizeExec(ctx, target.WorkloadName, "", "aginctus-ssh-authorize", "inspect", "agent")
 	if inspectErr != nil && status != 3 {
 		return fmt.Errorf("inspect workload authorization: %w", inspectErr)
 	}
@@ -115,10 +120,10 @@ func AuthorizeWorkload(ctx context.Context, cfg *config.Config, id string, actio
 		return VerifyManagedAuthorization(key, installed)
 	}
 	// Code 3 is the documented 'not provisioned' result for inspect only.
-	if _, _, err := actions.AuthorizeExec(ctx, target.Name, key+"\n", "aginctus-ssh-authorize", "reconcile", "agent"); err != nil {
+	if _, _, err := actions.AuthorizeExec(ctx, target.WorkloadName, key+"\n", "aginctus-ssh-authorize", "reconcile", "agent"); err != nil {
 		return fmt.Errorf("reconcile workload authorization: %w", err)
 	}
-	installed, _, err = actions.AuthorizeExec(ctx, target.Name, "", "aginctus-ssh-authorize", "inspect", "agent")
+	installed, _, err = actions.AuthorizeExec(ctx, target.WorkloadName, "", "aginctus-ssh-authorize", "inspect", "agent")
 	if err != nil {
 		return fmt.Errorf("verify workload authorization: %w", err)
 	}
@@ -202,11 +207,17 @@ func PinHost(ctx context.Context, cfg *config.Config, id string, actions Actions
 	if !ManagedSSHHostAlias.MatchString(alias) || client.Name == target.Name {
 		return fmt.Errorf("invalid managed host alias")
 	}
-	if err := actions.CheckRunningPair(ctx, client.Name, target.Name, target.ID); err != nil {
+	return PinTarget(ctx, ConnectionTarget{ClientName: client.Name, WorkloadName: target.Name, WorkloadID: target.ID}, actions)
+}
+
+func PinTarget(ctx context.Context, target ConnectionTarget, actions Actions) error {
+	if err := target.validate(); err != nil { return err }
+	alias := target.WorkloadName
+	if err := actions.CheckRunningPair(ctx, target.ClientName, target.WorkloadName, target.WorkloadID); err != nil {
 		return err
 	}
 
-	raw, _, err := actions.TrustExec(ctx, target.Name, "", "cat", "/etc/ssh/ssh_host_ed25519_key.pub")
+	raw, _, err := actions.TrustExec(ctx, target.WorkloadName, "", "cat", "/etc/ssh/ssh_host_ed25519_key.pub")
 	if err != nil {
 		return fmt.Errorf("read workload public host key: %w", err)
 	}
@@ -214,7 +225,7 @@ func PinHost(ctx context.Context, cfg *config.Config, id string, actions Actions
 	if err != nil {
 		return err
 	}
-	addressText, _, err := actions.TrustExec(ctx, target.Name, "", "ip", "-4", "-o", "addr", "show", "dev", "eth0")
+	addressText, _, err := actions.TrustExec(ctx, target.WorkloadName, "", "ip", "-4", "-o", "addr", "show", "dev", "eth0")
 	if err != nil {
 		return fmt.Errorf("discover workload management address: %w", err)
 	}
@@ -223,25 +234,25 @@ func PinHost(ctx context.Context, cfg *config.Config, id string, actions Actions
 		return err
 	}
 
-	pinned, status, inspectErr := actions.TrustExec(ctx, client.Name, "", "aginctus-ssh-host-trust", "inspect", alias)
+	pinned, status, inspectErr := actions.TrustExec(ctx, target.ClientName, "", "aginctus-ssh-host-trust", "inspect", alias)
 	expected := alias + " " + key
 	if inspectErr == nil {
 		if strings.TrimSpace(pinned) != expected {
 			return fmt.Errorf("pinned host key differs; explicit recovery required")
 		}
 	} else if status == 3 {
-		if _, _, err := actions.TrustExec(ctx, client.Name, key+"\n", "aginctus-ssh-host-trust", "reconcile", alias); err != nil {
+		if _, _, err := actions.TrustExec(ctx, target.ClientName, key+"\n", "aginctus-ssh-host-trust", "reconcile", alias); err != nil {
 			return fmt.Errorf("pin SSH host trust: %w", err)
 		}
 	} else {
 		return fmt.Errorf("inspect pinned host key: %w", inspectErr)
 	}
-	pinned, _, err = actions.TrustExec(ctx, client.Name, "", "aginctus-ssh-host-trust", "inspect", alias)
+	pinned, _, err = actions.TrustExec(ctx, target.ClientName, "", "aginctus-ssh-host-trust", "inspect", alias)
 	if err != nil || strings.TrimSpace(pinned) != expected {
 		return fmt.Errorf("verify pinned SSH host key: mismatch or unavailable")
 	}
 
-	clientIdentity, _, err := actions.TrustExec(ctx, client.Name, "", "aginctus-ssh-client-identity", "inspect")
+	clientIdentity, _, err := actions.TrustExec(ctx, target.ClientName, "", "aginctus-ssh-client-identity", "inspect")
 	if err != nil {
 		return fmt.Errorf("inspect client SSH identity: %w", err)
 	}
@@ -267,7 +278,7 @@ func PinHost(ctx context.Context, cfg *config.Config, id string, actions Actions
 		"-o", "HostKeyAlgorithms=ssh-ed25519",
 		"-o", "ConnectTimeout=5",
 		"agent@" + address, "id", "-un"}
-	identity, _, err := actions.TrustExec(ctx, client.Name, "", probe...)
+	identity, _, err := actions.TrustExec(ctx, target.ClientName, "", probe...)
 	if err != nil {
 		return fmt.Errorf("host key pinned but strict SSH probe failed (check host firewall and network): %w", err)
 	}
@@ -359,16 +370,22 @@ func RegisterMachine(ctx context.Context, cfg *config.Config, id string, actions
 		!ManagedSSHHostAlias.MatchString(target.Name) || client.Name == target.Name {
 		return fmt.Errorf("herdr registration requires a distinct managed OpenCode container")
 	}
-	if err := actions.CheckRunningPair(ctx, client.Name, target.Name, target.ID); err != nil {
+	return RegisterTarget(ctx, ConnectionTarget{ClientName: client.Name, WorkloadName: target.Name, WorkloadID: target.ID}, actions, func(ctx context.Context) error { return actions.PinHost(ctx, cfg, id) })
+}
+
+func RegisterTarget(ctx context.Context, target ConnectionTarget, actions Actions, pin func(context.Context) error) error {
+	if err := target.validate(); err != nil { return err }
+	if pin == nil { return fmt.Errorf("strict SSH preflight unavailable") }
+	if err := actions.CheckRunningPair(ctx, target.ClientName, target.WorkloadName, target.WorkloadID); err != nil {
 		return err
 	}
 
 	// Never publish a machine until SSH host trust and authentication succeed.
-	if err := actions.PinHost(ctx, cfg, id); err != nil {
+	if err := pin(ctx); err != nil {
 		return fmt.Errorf("strict SSH preflight: %w", err)
 	}
 
-	addressOutput, _, err := actions.MachineExec(ctx, target.Name, "", "ip", "-4", "-o", "addr", "show", "dev", "eth0")
+	addressOutput, _, err := actions.MachineExec(ctx, target.WorkloadName, "", "ip", "-4", "-o", "addr", "show", "dev", "eth0")
 	if err != nil {
 		return fmt.Errorf("discover workload address: %w", err)
 	}
@@ -376,7 +393,7 @@ func RegisterMachine(ctx context.Context, cfg *config.Config, id string, actions
 	if err != nil {
 		return err
 	}
-	rawIdentity, _, err := actions.MachineExec(ctx, client.Name, "", "aginctus-ssh-client-identity", "inspect")
+	rawIdentity, _, err := actions.MachineExec(ctx, target.ClientName, "", "aginctus-ssh-client-identity", "inspect")
 	if err != nil {
 		return fmt.Errorf("inspect persistent SSH identity: %w", err)
 	}
@@ -389,19 +406,19 @@ func RegisterMachine(ctx context.Context, cfg *config.Config, id string, actions
 		return fmt.Errorf("invalid identity generation: %w", err)
 	}
 
-	alias := target.Name
+	alias := target.WorkloadName
 	// A missing config is installed once; an existing different config
 	// requires explicit operator recovery, never silent credential rotation.
-	_, code, err := actions.MachineExec(ctx, client.Name, "", "aginctus-ssh-machine-config", "inspect", alias, address, generation)
+	_, code, err := actions.MachineExec(ctx, target.ClientName, "", "aginctus-ssh-machine-config", "inspect", alias, address, generation)
 	if err != nil {
 		if code != 3 {
 			return fmt.Errorf("inspect machine SSH config: %w", err)
 		}
-		if _, _, err := actions.MachineExec(ctx, client.Name, "", "aginctus-ssh-machine-config", "reconcile", alias, address, generation); err != nil {
+		if _, _, err := actions.MachineExec(ctx, target.ClientName, "", "aginctus-ssh-machine-config", "reconcile", alias, address, generation); err != nil {
 			return fmt.Errorf("write persistent SSH machine config: %w", err)
 		}
 	}
-	if _, _, err := actions.MachineExec(ctx, client.Name, "", "aginctus-ssh-machine-config", "inspect", alias, address, generation); err != nil {
+	if _, _, err := actions.MachineExec(ctx, target.ClientName, "", "aginctus-ssh-machine-config", "inspect", alias, address, generation); err != nil {
 		return fmt.Errorf("verify managed SSH machine config: %w", err)
 	}
 	// Prove the SSH alias resolves via the installed guest configuration,
@@ -409,7 +426,7 @@ func RegisterMachine(ctx context.Context, cfg *config.Config, id string, actions
 	// The mismatch case is reported separately from the exec error case:
 	// a successful session that returns the wrong account is a real defect,
 	// not a transient transport failure.
-	result, _, err := actions.MachineExec(ctx, client.Name, "", "ssh", "-o", "BatchMode=yes", alias, "id", "-un")
+	result, _, err := actions.MachineExec(ctx, target.ClientName, "", "ssh", "-o", "BatchMode=yes", alias, "id", "-un")
 	if err != nil {
 		return fmt.Errorf("managed SSH alias probe failed: %w", err)
 	}
@@ -417,7 +434,7 @@ func RegisterMachine(ctx context.Context, cfg *config.Config, id string, actions
 		return fmt.Errorf("managed SSH alias probe returned unexpected account %q", strings.TrimSpace(result))
 	}
 
-	raw, _, err := actions.MachineExec(ctx, client.Name, "", "herdr", "machine", "list", "--json")
+	raw, _, err := actions.MachineExec(ctx, target.ClientName, "", "herdr", "machine", "list", "--json")
 	if err != nil {
 		return fmt.Errorf("list saved Herdr machines: %w", err)
 	}
@@ -430,12 +447,12 @@ func RegisterMachine(ctx context.Context, cfg *config.Config, id string, actions
 		return err
 	}
 	if !exists {
-		if _, _, err := actions.MachineExec(ctx, client.Name, "", "herdr", "machine", "add",
+		if _, _, err := actions.MachineExec(ctx, target.ClientName, "", "herdr", "machine", "add",
 			alias, "--label", alias, "--remote-session", "default"); err != nil {
 			return fmt.Errorf("register remote Herdr machine: %w", err)
 		}
 	}
-	raw, _, err = actions.MachineExec(ctx, client.Name, "", "herdr", "machine", "list", "--json")
+	raw, _, err = actions.MachineExec(ctx, target.ClientName, "", "herdr", "machine", "list", "--json")
 	if err != nil {
 		return fmt.Errorf("verify saved Herdr machine: %w", err)
 	}
@@ -464,4 +481,19 @@ func RunRegister(ctx context.Context, args []string, stdout, stderr io.Writer, c
 	}
 	fmt.Fprintf(stdout, "Herdr machine for workload %q: registered and SSH verified\n", args[0])
 	return 0
+}
+
+// ConnectionTarget is the already selected physical pair. It carries no
+// authority. Callers must supply independently authenticated scoped actions.
+type ConnectionTarget struct {
+	ClientName string
+	WorkloadName string
+	WorkloadID string
+}
+
+func (t ConnectionTarget) validate() error {
+	if t.ClientName == "" || t.ClientName == t.WorkloadName || t.WorkloadID == "" || !ManagedSSHHostAlias.MatchString(t.WorkloadName) {
+		return fmt.Errorf("invalid managed Herdr connection target")
+	}
+	return nil
 }

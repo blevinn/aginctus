@@ -81,3 +81,17 @@ func TestStateOperationsAllowsStructuredOutputGate(t *testing.T) {
 		t.Fatalf("state operations did not pass structured-output gate: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }
+
+func TestConnectHerdrAllowsStructuredOutputGate(t *testing.T) {
+	t.Setenv("AGINCTUS_RESTRICTED_READ_CONFIG", "")
+	var out, errOut bytes.Buffer
+	code := Run(context.Background(), []string{
+		"--environment", stateCLIEnv, "--incus-project", "team", "state", "connect-herdr",
+		"--workload", "worker", "--expect", strings.Repeat("a", 64), "--host-grant", "/missing",
+		"--herdr-host-grant", "/missing", "--instance-created-at", "2026-01-01T00:00:00Z",
+		"--herdr-created-at", "2026-01-01T00:00:00Z", "--herdr-state-created-at", "2026-01-01T00:00:00Z", "-o", "json",
+	}, &out, &errOut, nil, nil)
+	if code == 0 || strings.Contains(errOut.String(), "output format is not supported by this command") {
+		t.Fatalf("connect-herdr did not pass structured-output gate: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
