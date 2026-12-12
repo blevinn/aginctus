@@ -71,6 +71,7 @@ func SanitizeEnv(in []string) []string {
 	}
 	// Progress belongs to the developer coordinator, not suite subprocesses.
 	delete(values, "AGINCTUS_CHECK_PROGRESS")
+	delete(values, "AGINCTUS_CHECK_NIX_PHASES")
 	for key, value := range map[string]string{
 		"AGINCTUS_INCUS_INTEGRATION":     "0",
 		"AGINCTUS_INCUS_DISPOSABLE":      "NO",
@@ -111,6 +112,7 @@ type failureCollector struct {
 	cases     []FailureCase
 	truncated bool
 	seen      map[string]bool
+	nixPhases *nixPhaseReporter
 }
 
 func newFailureCollector(suite string) *failureCollector {
@@ -153,6 +155,10 @@ func (c *failureCollector) add(id, kind string) {
 
 func (c *failureCollector) parse(line string) {
 	switch c.suite {
+	case "nix":
+		if c.nixPhases != nil {
+			c.nixPhases.observe(line)
+		}
 	case "python":
 		match := pythonFailure.FindStringSubmatch(line)
 		if match != nil {
@@ -181,7 +187,7 @@ func (c *failureCollector) parse(line string) {
 	}
 }
 
-func runSuite(ctx context.Context, root string, suite catalog.Suite, safeEnv []string, verbose bool, diagnostic io.Writer) Result {
+func runSuite(ctx context.Context, root string, suite catalog.Suite, safeEnv []string, verbose bool, diagnostic, progress io.Writer) Result {
 	start := time.Now()
 	rerun := "just check " + suite.Recipe
 	// An invalid catalog timeout never becomes unlimited child authority.
@@ -209,6 +215,11 @@ func runSuite(ctx context.Context, root string, suite catalog.Suite, safeEnv []s
 	collector := newFailureCollector(suite.ID)
 	if verbose {
 		cmd.Stdout, cmd.Stderr = diagnostic, diagnostic
+	} else if suite.ID == "nix" && progress != nil {
+		cmd.Env = append(cmd.Env, "AGINCTUS_CHECK_NIX_PHASES=1")
+		collector.nixPhases = &nixPhaseReporter{out: progress}
+		// Only Nix stderr is eligible for phase records.
+		cmd.Stderr = collector
 	} else {
 		cmd.Stdout, cmd.Stderr = collector, collector
 	}
@@ -253,7 +264,7 @@ func RunWithProgress(ctx context.Context, root string, inheritedEnv []string, ve
 		if progress != nil {
 			_, _ = fmt.Fprintf(progress, "[hermetic suite] start id=%s\n", suite.ID)
 		}
-		result := runSuite(ctx, root, suite, env, verbose, diagnostic)
+		result := runSuite(ctx, root, suite, env, verbose, diagnostic, progress)
 		if progress != nil {
 			_, _ = fmt.Fprintf(progress, "[hermetic suite] end id=%s status=%s duration_ms=%d\n",
 				result.ID, result.Status, result.DurationMS)

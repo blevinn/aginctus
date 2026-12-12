@@ -106,10 +106,25 @@ func TestJSONProgressOptInIsBoundedAndSeparate(t *testing.T) {
 		}
 	})
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "just"), []byte("#!/bin/sh\n[ -z \"$AGINCTUS_CHECK_PROGRESS\" ] || exit 99\nprintf 'raw-output-canary\\n' >&2\n[ \"$2\" != lint ] || exit 7\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "just"), []byte(`#!/bin/sh
+[ -z "$AGINCTUS_CHECK_PROGRESS" ] || exit 99
+printf 'raw-output-canary\n' >&2
+[ "$2" != lint ] || exit 7
+if [ "$2" = nix ]; then
+  if [ "$AGINCTUS_CHECK_NIX_PHASES" = 1 ]; then
+    printf '%s\n' 'evaluating flake...' 'checking flake output '\''packages'\''...' 'checking derivation packages.x86_64-linux.vm-fixture...' 'running 3 flake checks...' >&2
+    printf '%s\n' 'checking derivation packages.x86_64-linux.stdout-canary...'
+    printf '%s\n' 'checking derivation /private/secret-canary...' >&2
+  fi
+else
+  [ -z "$AGINCTUS_CHECK_NIX_PHASES" ] || exit 98
+fi
+`), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
+	// Ambient recipe-only flags must not opt the coordinator into collection.
+	t.Setenv("AGINCTUS_CHECK_NIX_PHASES", "1")
 	for _, optIn := range []string{"", "1"} {
 		t.Setenv("AGINCTUS_CHECK_PROGRESS", optIn)
 		var out, stderr bytes.Buffer
@@ -127,6 +142,7 @@ func TestJSONProgressOptInIsBoundedAndSeparate(t *testing.T) {
 			t.Fatalf("stdout was not a single JSON report: %s (%v)", out.String(), err)
 		}
 		if report.Status != "fail" || len(report.Results) != 8 ||
+			report.Results[7].ExitCode != 0 ||
 			report.Results[1].ID != "lint" || report.Results[1].ExitCode != 7 {
 			t.Fatalf("unexpected suite status: %#v", report)
 		}
@@ -139,6 +155,10 @@ func TestJSONProgressOptInIsBoundedAndSeparate(t *testing.T) {
 		}
 		if optIn == "1" &&
 			(bytes.Count(stderr.Bytes(), []byte("[hermetic suite]")) != 16 ||
+				bytes.Count(stderr.Bytes(), []byte("[hermetic nix]")) != 4 ||
+				bytes.Contains(stderr.Bytes(), []byte("-canary")) ||
+				!bytes.Contains(stderr.Bytes(), []byte("stage=evaluation kind=derivation id=packages.x86_64-linux.vm-fixture")) ||
+				!bytes.Contains(stderr.Bytes(), []byte("stage=final-check-build count=3")) ||
 				!bytes.Contains(stderr.Bytes(), []byte("end id=lint status=fail duration_ms="))) {
 			t.Fatalf("missing or unexpected suite progress: %s", stderr.String())
 		}
