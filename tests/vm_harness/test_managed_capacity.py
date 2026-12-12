@@ -18,14 +18,13 @@ class ManagedCapacityTests(unittest.TestCase):
                 sys.executable, "-c",
                 "import sys; from pathlib import Path; "
                 "from tests.vm_harness.managed_capacity import acquire; "
-                "with_slot = acquire(Path(sys.argv[1])); with_slot.__enter__(); with_slot.__exit__(None, None, None)",
+                "\nwith acquire(Path(sys.argv[1])): pass",
                 str(root),
             ]
             with managed_capacity.acquire(root):
                 with managed_capacity.acquire(root):
-                    with self.assertRaises(managed_capacity.CapacityUnavailable):
-                        with managed_capacity.acquire(root):
-                            self.fail("third slot acquired")
+                    with self.assertRaises(managed_capacity.CapacityUnavailable), managed_capacity.acquire(root):
+                        self.fail("third slot acquired")
                     child = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
                     self.assertNotEqual(child.returncode, 0)
                     self.assertIn("CapacityUnavailable", child.stderr)
