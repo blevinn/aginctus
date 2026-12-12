@@ -53,7 +53,7 @@ def guest_exec(executable, argv, env):
         'PRISMA_BINARY_CACHE_DIR': '/opt/prisma/binaries',
         'PRISMA_CLI_PATH': '/opt/prisma/binaries/node_modules/.bin/prisma',
         'PRISMA_CLI_QUERY_ENGINE_TYPE': 'binary', 'PRISMA_OFFLINE_MODE': 'true',
-        'LITELLM_MODE': 'PRODUCTION', 'LITELLM_LOG': 'ERROR', 'PYTHON_DOTENV_DISABLED': '1',
+        'LITELLM_MODE': 'PRODUCTION', 'LITELLM_LOG': 'ERROR', 'STORE_MODEL_IN_DB': 'True', 'PYTHON_DOTENV_DISABLED': '1',
         'DATABASE_URL': 'postgresql://litellm:synthetic-db@' + args[0] + ':5432/litellm',
         'LITELLM_MASTER_KEY': 'synthetic-master', 'LITELLM_SALT_KEY': 'synthetic-salt',
     }
