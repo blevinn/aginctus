@@ -32,7 +32,7 @@ def _absent(path):
     raise ValueError("fixture state remains after teardown")
 
 
-def observe_outer_teardown(machine):
+def observe_outer_teardown(machine, *, forced=False):
     """Require actual process and disk observations before and after shutdown."""
     state = Path(machine.state_dir)
     parent = Path(machine.tmp_dir).resolve(strict=True)
@@ -72,7 +72,10 @@ def observe_outer_teardown(machine):
             sentinel = Path(foreign) / "sentinel"
             sentinel.write_bytes(b"preserve")
             sentinel_identity = _identity(sentinel.stat())
-            machine.shutdown()
+            if forced:
+                machine.crash()
+            else:
+                machine.shutdown()
             if not poll.poll(10000):
                 raise ValueError("fixture socket peer did not exit")
             if machine.process is None or machine.process.poll() != 0:
@@ -90,8 +93,11 @@ def observe_outer_teardown(machine):
                 raise ValueError("foreign fixture sentinel changed")
     finally:
         os.close(pidfd)
-    return [
+    checks = [
         {"id": "outer_qemu_exit", "status": "pass"},
         {"id": "outer_disk_paths_absent", "status": "pass"},
         {"id": "outer_foreign_preserved", "status": "pass"},
     ]
+    if forced:
+        checks.append({"id": "outer_forced_exit", "status": "pass"})
+    return checks

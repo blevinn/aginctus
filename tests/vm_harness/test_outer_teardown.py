@@ -20,8 +20,8 @@ SPEC.loader.exec_module(observer)
 
 class OuterTeardownTests(unittest.TestCase):
     def test_real_peer_exit_and_scoped_disk_removal(self):
-        for missing in (False, True):
-            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as directory:
+        for missing, forced in ((False, False), (False, True), (True, False)):
+            with self.subTest(missing=missing, forced=forced), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 state = root / "vm-state-machine"
                 state.mkdir()
@@ -47,14 +47,23 @@ class OuterTeardownTests(unittest.TestCase):
                     )
                     try:
                         with listener.accept()[0] as monitor, listener.accept()[0] as shell:
+                            calls = []
+
                             def shutdown():
+                                calls.append("shutdown")
+                                process.stdin.close()
+                                process.wait(timeout=5)
+
+                            def crash():
+                                calls.append("crash")
                                 process.stdin.close()
                                 process.wait(timeout=5)
 
                             machine = SimpleNamespace(
                                 state_dir=state, tmp_dir=root, keep_machine_state=False,
                                 monitor=monitor, shell=shell, process=process,
-                                shutdown=shutdown, cleanup_statedir=lambda: shutil.rmtree(state),
+                                shutdown=shutdown, crash=crash,
+                                cleanup_statedir=lambda: shutil.rmtree(state),
                             )
                             if missing:
                                 with self.assertRaises(ValueError):
@@ -62,8 +71,10 @@ class OuterTeardownTests(unittest.TestCase):
                                 self.assertTrue(state.is_dir())
                                 self.assertIsNone(process.poll())
                             else:
-                                checks = observer.observe_outer_teardown(machine)
-                                self.assertEqual(len(checks), 3)
+                                checks = observer.observe_outer_teardown(machine, forced=forced)
+                                self.assertEqual(calls, ["crash" if forced else "shutdown"])
+                                self.assertEqual(len(checks), 4 if forced else 3)
+                                self.assertEqual(any(item["id"] == "outer_forced_exit" for item in checks), forced)
                                 self.assertTrue(all(item["status"] == "pass" for item in checks))
                                 self.assertFalse(state.exists())
                             self.assertEqual(foreign.read_text(), "preserve")

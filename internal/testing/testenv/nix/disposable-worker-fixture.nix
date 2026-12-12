@@ -322,7 +322,11 @@ pkgs.testers.runNixOSTest {
             ${pkgs.lib.optionalString (nativeScenario != "") ''
               # The guest is no longer consulted after the receipt is copied.
               # Only the trusted driver can add these outer observations.
-              public["results"].extend(observe_outer_teardown(machine))
+              # Joined lifecycle additionally exercises sudden outer VM
+              # power loss, after the validated scenario evidence is exported.
+              public["results"].extend(observe_outer_teardown(
+                  machine, forced=${if joinedLifecycle then "True" else "False"},
+              ))
               (machine.out_dir / "testenv-fixture-receipt.json").write_text(
                   json.dumps(public, sort_keys=True) + "\\n"
               )
