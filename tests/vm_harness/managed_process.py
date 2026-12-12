@@ -2,9 +2,11 @@
 
 import contextlib
 import os
+import selectors
 import signal
 import subprocess
 import threading
+import time
 
 
 @contextlib.contextmanager
@@ -64,3 +66,42 @@ def capture_client(command, *, cwd, env, timeout=120):
             finally:
                 process.stdout.close()
                 process.stderr.close()
+
+
+def diagnostic_lines(process, *, timeout):
+    """Stream bounded chunks under a single read-and-reap deadline.
+
+    Only local pipe and client waiting are bounded here; the caller owns
+    cancellation, and a blocked diagnostic consumer is outside this deadline.
+    """
+    deadline = time.monotonic() + timeout
+    pending = bytearray()
+
+    def remaining():
+        seconds = deadline - time.monotonic()
+        if seconds <= 0:
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        return seconds
+
+    with selectors.DefaultSelector() as selector:
+        selector.register(process.stderr, selectors.EVENT_READ)
+        while True:
+            if not selector.select(remaining()):
+                raise subprocess.TimeoutExpired(process.args, timeout)
+            data = os.read(process.stderr.fileno(), 8192)
+            if not data:
+                break
+            pending.extend(data)
+            while pending:
+                newline = pending.find(b"\n", 0, 8192)
+                if newline >= 0:
+                    end = newline + 1
+                elif len(pending) >= 8192:
+                    end = 8192
+                else:
+                    break
+                yield bytes(pending[:end])
+                del pending[:end]
+        if pending:
+            yield bytes(pending)
+    process.wait(timeout=remaining())

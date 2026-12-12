@@ -159,13 +159,13 @@ def build(root, env, drv):
             start_new_session=True,
         )
         try:
-            while line := process.stderr.readline(8192):
+            for line in managed_process.diagnostic_lines(process, timeout=90 * 60 + 15):
                 text = line.decode("utf-8", errors="replace")
                 sys.stderr.write(text)
                 if text.startswith(prefix):
                     saw_command |= "machine: must succeed:" in text
                     saw_completion |= "test script finished in" in text
-            if process.wait():
+            if process.returncode:
                 raise ValueError("fixture build failed")
         finally:
             try:
