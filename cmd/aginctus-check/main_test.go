@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -87,6 +88,59 @@ func TestCoverageAndAcceptanceSelectionCannotRunDefaultSuites(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := execute(context.Background(), args, &stdout, &stderr); code != 2 || stdout.Len() != 0 {
 			t.Fatalf("conflicting selector did not fail before execution: %q, %d, %s", args, code, stdout.String())
+		}
+	}
+}
+
+func TestJSONProgressOptInIsBoundedAndSeparate(t *testing.T) {
+	working, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(filepath.Clean(filepath.Join(working, "..", ".."))); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(working); err != nil {
+			t.Error(err)
+		}
+	})
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "just"), []byte("#!/bin/sh\n[ -z \"$AGINCTUS_CHECK_PROGRESS\" ] || exit 99\nprintf 'raw-output-canary\\n' >&2\n[ \"$2\" != lint ] || exit 7\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	for _, optIn := range []string{"", "1"} {
+		t.Setenv("AGINCTUS_CHECK_PROGRESS", optIn)
+		var out, stderr bytes.Buffer
+		if code := execute(context.Background(), []string{"--format=json"}, &out, &stderr); code != 1 {
+			t.Fatalf("unexpected exit %d: %s", code, stderr.String())
+		}
+		var report struct {
+			Status  string
+			Results []struct {
+				ID       string
+				ExitCode int `json:"exit_code"`
+			}
+		}
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatalf("stdout was not a single JSON report: %s (%v)", out.String(), err)
+		}
+		if report.Status != "fail" || len(report.Results) != 8 ||
+			report.Results[1].ID != "lint" || report.Results[1].ExitCode != 7 {
+			t.Fatalf("unexpected suite status: %#v", report)
+		}
+		if bytes.Contains(out.Bytes(), []byte("raw-output-canary")) ||
+			bytes.Contains(stderr.Bytes(), []byte("raw-output-canary")) {
+			t.Fatal("raw subprocess output leaked")
+		}
+		if optIn == "" && stderr.Len() != 0 {
+			t.Fatalf("unexpected default progress: %s", stderr.String())
+		}
+		if optIn == "1" &&
+			(bytes.Count(stderr.Bytes(), []byte("[hermetic suite]")) != 16 ||
+				!bytes.Contains(stderr.Bytes(), []byte("end id=lint status=fail duration_ms="))) {
+			t.Fatalf("missing or unexpected suite progress: %s", stderr.String())
 		}
 	}
 }
