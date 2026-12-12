@@ -476,7 +476,7 @@ pkgs.testers.runNixOSTest {
                 issued = json.loads(machine.succeed(issue + " gateway-client fixture-model", timeout=180))
                 assert issued["verified"] and issued["keyAlias"].startswith("aginctus-")
                 revoke = command + "key-revoke" + args + " gateway-client fixture-model " + shlex.quote(issued["keyAlias"])
-                key_record = f"{gateway_dir}/{revisions[1]['id']}-gateway-client-{issued['keyAlias']}-key.json"
+                key_record = f"{gateway_dir}/gateway-client-{issued['keyAlias']}-key.json"
                 machine.succeed(f"umask 077; jq -er .key {key_record} >{private}/workload-key",
                                 f"incus query '/1.0/operations?recursion=1' >{private}/admin-operations.json",
                                 f"journalctl -u incus.service --no-pager >{private}/admin-incus.log")
@@ -486,7 +486,7 @@ pkgs.testers.runNixOSTest {
                 machine.fail(revoke)
                 machine.succeed(f"incus file push {private}/gateway-key-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
                 assert json.loads(machine.succeed(revoke, timeout=180))["verified"]
-                machine.fail(f"test -e {key_record}")
+                machine.succeed(f"test -f {key_record}.revoked")
             incarnations = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip()
                             for name in (pg, llm)]
             stop = command + "stop" + args
