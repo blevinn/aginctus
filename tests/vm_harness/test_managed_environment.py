@@ -118,12 +118,14 @@ class ManagedEnvironmentTests(unittest.TestCase):
 
     def test_busy_capacity_does_not_start_collection(self):
         capacity = managed_environment.managed_capacity
-        with capacity.acquire(), capacity.acquire():
-            with patch.object(managed_environment, "isolated_client") as isolated:
-                report = managed_environment.collect_with_cleanup(
-                    {}, lambda _env: self.fail("collection must not start"),
-                    profile="managed_fixture_scenario", targets=("fixed",),
-                )
+        with (
+            capacity.acquire(), capacity.acquire(),
+            patch.object(managed_environment, "isolated_client") as isolated,
+        ):
+            report = managed_environment.collect_with_cleanup(
+                {}, lambda _env: self.fail("collection must not start"),
+                profile="managed_fixture_scenario", targets=("fixed",),
+            )
             isolated.assert_not_called()
         self.assertEqual(report["status"], "fail")
         self.assertEqual(report["failure_stage"], "client_capacity")
