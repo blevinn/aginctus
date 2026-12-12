@@ -5,6 +5,7 @@
   nixpkgs,
   system,
   gatewayStartup ? false,
+  herdrConnection ? false,
 }:
 let
   pkgs = import nixpkgs { inherit system; };
@@ -59,6 +60,7 @@ pkgs.testers.runNixOSTest {
     };
     networking.nftables.enable = true;
     networking.firewall.interfaces.state-mgmt.allowedTCPPorts = [ 8443 ];
+    networking.firewall.interfaces.state-mgmt.allowedUDPPorts = nixpkgs.lib.optionals herdrConnection [ 67 ];
     networking.firewall.interfaces.gateway-mgmt = {
       allowedTCPPorts = [ 53 ];
       allowedUDPPorts = [
@@ -67,8 +69,8 @@ pkgs.testers.runNixOSTest {
       ];
     };
     virtualisation = {
-      memorySize = if gatewayStartup then 8192 else 4096;
-      diskSize = if gatewayStartup then 32768 else 16384;
+      memorySize = if gatewayStartup || herdrConnection then 8192 else 4096;
+      diskSize = if gatewayStartup || herdrConnection then 32768 else 16384;
       cores = 2;
       incus.enable = true;
       incus.package = pkgs.incus;
@@ -86,6 +88,18 @@ pkgs.testers.runNixOSTest {
     };
     systemd.services."workload-bridge@".serviceConfig = {
       ExecStart = "${cli}/bin/aginctus internal workload-bridge-observe ${hostGrant}";
+      StandardInput = "socket";
+      StandardOutput = "socket";
+      StandardError = "journal";
+    };
+    systemd.sockets.herdr-bridge.socketConfig = {
+      ListenStream = "/run/aginctus-herdr-bridge.sock";
+      Accept = true;
+      SocketGroup = "workload-observer";
+      SocketMode = "0660";
+    };
+    systemd.services."herdr-bridge@".serviceConfig = {
+      ExecStart = "${cli}/bin/aginctus internal workload-bridge-observe /etc/aginctus-herdr-host.json";
       StandardInput = "socket";
       StandardOutput = "socket";
       StandardError = "journal";
@@ -108,6 +122,7 @@ pkgs.testers.runNixOSTest {
     from typing import Any
 
     startup = ${if gatewayStartup then "True" else "False"}
+    connection = ${if herdrConnection then "True" else "False"}
     start_all()
     machine.wait_for_unit("incus.service", timeout=60)
     machine.succeed("incus admin init --auto --storage-backend dir")
@@ -164,6 +179,8 @@ pkgs.testers.runNixOSTest {
         {"id": "11111111-1111-4111-8111-111111111111", "name": "development", "binding": binding},
         {"id": "22222222-2222-4222-8222-222222222222", "name": "testing", "binding": binding},
     ]
+    if connection:
+        descriptors.append({"id": "33333333-3333-4333-8333-333333333333", "name": "connection", "binding": binding})
     enrollment = {"apiVersion": "aginctus.io/environment-enrollment/v1alpha1", "items": descriptors}
     machine.succeed("incus project set ${project} " + shlex.quote("user.aginctus.environments=" + compact(enrollment)))
 
@@ -200,6 +217,12 @@ pkgs.testers.runNixOSTest {
     machine.succeed("incus image import ${workerImage.config.system.build.metadata}/tarball/* ${workerImage.config.system.build.tarball}/tarball/* --alias worker-guest --project ${project}", timeout=180)
     image = machine.succeed("incus image info worker-guest --project ${project} | awk '/^Fingerprint:/ { print $2 }'").strip()
     state_image = machine.succeed("incus image info state-guest --project ${protectedProject} | awk '/^Fingerprint:/ { print $2 }'").strip()
+    if connection:
+        machine.succeed("incus network set state-mgmt ipv4.dhcp=true ipv4.dhcp.ranges=10.89.37.100-10.89.37.200",
+                        "incus image import ${if herdrConnection then self.packages.${system}.herdr-client else ""}/metadata/tarball/* ${if herdrConnection then self.packages.${system}.herdr-client else ""}/rootfs/*.squashfs --alias real-herdr --project ${project}",
+                        "incus image import ${if herdrConnection then self.packages.${system}.opencode-workload else ""}/metadata/tarball/* ${if herdrConnection then self.packages.${system}.opencode-workload else ""}/rootfs/*.squashfs --alias real-opencode --project ${project}", timeout=300)
+        herdr_image = machine.succeed("incus image info real-herdr --project ${project} | awk '/^Fingerprint:/ { print $2 }'").strip()
+        opencode_image = machine.succeed("incus image info real-opencode --project ${project} | awk '/^Fingerprint:/ { print $2 }'").strip()
     gateway_project = "protected-gateway"
     gateway_env = descriptors[1]["id"]
     gateway_base = "ag-" + gateway_env.replace("-", "")
@@ -251,6 +274,13 @@ pkgs.testers.runNixOSTest {
                                        "imageFingerprint": image, "profiles": [], "ensureRunning": True,
                                        "native": {"runtime": "fixture", "storagePool": "default", "managementNetwork": "state-mgmt"}}]
             candidate["herdr"] = {"instanceName": "fixture-herdr", "imageFingerprint": image,
+                                  "storagePool": "default", "managementNetwork": "state-mgmt", "allowStateBootstrap": True}
+        elif i == 2:
+            candidate["selectedWorkloads"] = ["dev"]
+            candidate["workloads"] = [{"id": "dev", "instanceName": "aginctus-dev", "instanceType": "container",
+                                       "imageFingerprint": opencode_image, "profiles": [], "ensureRunning": True,
+                                       "native": {"runtime": "opencode", "storagePool": "default", "managementNetwork": "state-mgmt"}}]
+            candidate["herdr"] = {"instanceName": "aginctus-herdr", "imageFingerprint": herdr_image,
                                   "storagePool": "default", "managementNetwork": "state-mgmt", "allowStateBootstrap": True}
         else:
             candidate["gateway"] = {"managementNetwork": gateway_network, "egressNetwork": "", "egressIPv4": "",
@@ -351,6 +381,63 @@ pkgs.testers.runNixOSTest {
     machine.fail(state_command(0, "member", "promote --expect genesis"))
     assert not status(0)["hasAccepted"]
     revisions = [json.loads(machine.succeed(state_command(i, "promoter", "promote --expect genesis"))) for i in range(2)]
+    if connection:
+        revisions.append(json.loads(machine.succeed(state_command(2, "promoter", "promote --expect genesis"))))
+        with subtest("installed connection to pinned Herdr and OpenCode images"):
+            environment_id = descriptors[2]["id"]
+            revision = revisions[2]["id"]
+            base_grant = {"apiVersion": "aginctus.dev/workload-host-grant/v1alpha1", **binding,
+                          "environmentId": environment_id, "pool": "default", "bridge": "state-mgmt",
+                          "bridgeSocket": "${bridgeSocket}", "ipv4Address": "${incusIP}/24", "ipv4Nat": False,
+                          "ipv4Routing": False, "ipv4DhcpGateway": "none", "ipv6Address": "none"}
+            workload_grant = {**base_grant, "workloadId": "dev", "instance": "aginctus-dev"}
+            herdr_grant = {**base_grant, "workloadId": "herdr-client", "instance": "aginctus-herdr", "bridgeSocket": "/run/aginctus-herdr-bridge.sock"}
+            for name, data in (("connection-workload", workload_grant), ("connection-herdr", herdr_grant)):
+                save(f"{private}/{name}.json", data)
+            machine.succeed(f"install -m 0644 {private}/connection-workload.json ${hostGrant}",
+                            f"install -m 0644 {private}/connection-herdr.json /etc/aginctus-herdr-host.json",
+                            "systemctl start workload-bridge.socket herdr-bridge.socket")
+            entries = [{"peerSha256": fingerprint("promoter"), **binding, "environmentId": environment_id,
+                        "revisionId": revision, "workloadId": workload, "operation": operation}
+                       for workload, operation in (("dev", "reconcile"), ("herdr-client", "herdr-bootstrap"), ("dev", "herdr-connect"))]
+            save(private + "/connection-policy.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": entries})
+            machine.succeed(f"incus file push {private}/connection-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            machine.succeed(state_command(2, "promoter", f"reconcile --workload dev --expect {revision} --host-grant ${hostGrant}"), timeout=180)
+            machine.succeed(state_command(2, "promoter", f"reconcile --herdr --expect {revision} --host-grant /etc/aginctus-herdr-host.json --bootstrap-herdr-state"), timeout=180)
+            for instance in ("aginctus-dev", "aginctus-herdr"):
+                machine.wait_until_succeeds(f"incus exec {instance} --project ${project} -- ip -4 addr show dev eth0 | grep -q 'inet '", timeout=120)
+            machine.wait_until_succeeds("incus exec aginctus-herdr --project ${project} -- aginctus-ssh-client-identity ensure >/dev/null", timeout=120)
+            workload_at = json.loads(machine.succeed("incus query '/1.0/instances/aginctus-dev?project=${project}'"))["created_at"]
+            herdr_at = json.loads(machine.succeed("incus query '/1.0/instances/aginctus-herdr?project=${project}'"))["created_at"]
+            volume_at = json.loads(machine.succeed("incus query '/1.0/storage-pools/default/volumes/custom/aginctus-herdr-state-system?project=${project}'"))["created_at"]
+            args = (f"connect-herdr --workload dev --expect {revision} --host-grant ${hostGrant}"
+                    f" --herdr-host-grant /etc/aginctus-herdr-host.json --instance-created-at {workload_at}"
+                    f" --herdr-created-at {herdr_at} --herdr-state-created-at {volume_at}")
+            machine.fail(state_command(2, "member", args))
+            machine.fail(state_command(2, "promoter", args.replace(workload_at, "2020-01-01T00:00:00Z")))
+            machine.fail(state_command(2, "promoter", args.replace("--workload dev", "--workload other")))
+            machine.fail(state_command(2, "promoter", args.replace("--herdr-host-grant /etc/aginctus-herdr-host.json", "--herdr-host-grant ${hostGrant}")))
+            result = json.loads(machine.succeed(state_command(2, "promoter", args), timeout=180))
+            assert result["connected"], result
+            client = "incus exec aginctus-herdr --project ${project} --"
+            target = "incus exec aginctus-dev --project ${project} --"
+            snapshot = machine.succeed(client + " sha256sum /var/lib/aginctus/ssh/trust/known_hosts /var/lib/aginctus/ssh/machines/aginctus-dev.conf /var/lib/herdr/herdr/client/endpoints.json")
+            authorization = machine.succeed(target + " sha256sum /var/lib/aginctus/ssh/authorized_keys/agent")
+            machine.succeed(state_command(2, "promoter", args), timeout=180)
+            assert machine.succeed(client + " sha256sum /var/lib/aginctus/ssh/trust/known_hosts /var/lib/aginctus/ssh/machines/aginctus-dev.conf /var/lib/herdr/herdr/client/endpoints.json") == snapshot
+            assert machine.succeed(target + " sha256sum /var/lib/aginctus/ssh/authorized_keys/agent") == authorization
+            machine.wait_until_succeeds(target + " systemctl is-active --quiet herdr.service", timeout=120)
+            remote = json.loads(machine.succeed(client + " herdr --machine aginctus-dev workspace list", timeout=60))
+            assert remote["result"]["type"] == "workspace_list" and isinstance(remote["result"]["workspaces"], list), remote
+            save(private + "/connection-policy-revoked.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": entries[:2]})
+            machine.succeed(f"incus file push {private}/connection-policy-revoked.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            machine.fail(state_command(2, "promoter", args))
+            machine.succeed(f"incus file push {private}/connection-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            machine.succeed(client + " cp /var/lib/aginctus/ssh/trust/known_hosts /run/known_hosts.saved",
+                            client + " sh -c 'printf \"aginctus-dev ssh-ed25519 AAAA\\n\" > /var/lib/aginctus/ssh/trust/known_hosts'")
+            machine.fail(state_command(2, "promoter", args))
+            machine.succeed(client + " cp /run/known_hosts.saved /var/lib/aginctus/ssh/trust/known_hosts")
+            machine.succeed(f"install -m 0644 {private}/host.json ${hostGrant}", "systemctl stop workload-bridge.socket herdr-bridge.socket")
     assert all(r["generation"] == 1 for r in revisions)
     assert revisions[0]["id"] != revisions[1]["id"]
     with subtest("installed protected gateway preview or startup"):

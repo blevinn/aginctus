@@ -357,6 +357,10 @@
           inherit self nixpkgs system;
           gatewayStartup = true;
         };
+        herdr-connection = import ./tests/nix/vm-harness/environment-project-state-incus.nix {
+          inherit self nixpkgs system;
+          herdrConnection = true;
+        };
       });
 
       checks = forAllSystems (
