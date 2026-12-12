@@ -148,7 +148,11 @@ and output, validated receipts, outcome and observed freshness. Progress
 and build diagnostics go to stderr, not the JSON report. Each managed CLI run
 also saves the same bounded JSON in the worktree's private
 `.vm-harness-results/managed-<run-id>/managed-report.json` and prints the path
-on stderr. A retention failure returns nonzero. Raw logs are not retained;
+on stderr. Publication occurs after the isolated client context exits. The
+CLI report's `client_scratch_cleanup` is `pass` only when the exact allocated
+client directory is observed absent; residual or unverifiable scratch fails
+the invocation. This does not establish process or daemon-owned VM/disk
+absence. A retention failure returns nonzero. Raw logs are not retained;
 these copies do not establish independent host teardown or worker admission.
 Remove old managed report directories as needed; no automatic pruning of
 other worktrees or Nix store objects is performed. During the managed build

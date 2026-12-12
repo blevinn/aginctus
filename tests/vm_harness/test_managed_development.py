@@ -134,7 +134,8 @@ class ManagedDevelopmentTests(unittest.TestCase):
 
     def test_dispatch_only_allows_managed_scenarios(self):
         with (
-            patch.object(managed_development, "run", return_value=0) as run,
+            patch.object(managed_development, "collect", return_value={"status": "pass"}) as run,
+            patch.object(runner.managed_regression, "finish", return_value=0) as finish,
             contextlib.redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(runner.main(["managed-development", "native-instance"]), 0)
@@ -142,7 +143,8 @@ class ManagedDevelopmentTests(unittest.TestCase):
                 with self.subTest(scenario=scenario), self.assertRaises(SystemExit):
                     runner.main(["managed-development", scenario])
         run.assert_called_once()
-        self.assertTrue(run.call_args.kwargs["retain"])
+        self.assertTrue(finish.call_args.kwargs["retain"])
+        self.assertEqual(finish.call_args.args[1]["client_scratch_cleanup"], "pass")
 
 
 if __name__ == "__main__":

@@ -37,3 +37,44 @@ def isolated_client(environment):
             "GIT_TERMINAL_PROMPT": "0",
         })
         yield env
+
+
+def collect_with_cleanup(environment, collect, *, profile, targets):
+    """Return a report only after observing the owned client directory's absence.
+
+    Never infer daemon-side teardown from this filesystem observation.
+    """
+    scratch = None
+    report = None
+    failed = False
+    try:
+        with isolated_client(environment) as env:
+            scratch = Path(env["HOME"]).parent
+            report = collect(env)
+    except (OSError, ValueError, KeyboardInterrupt):
+        failed = True
+    if report is None:
+        report = {
+            "schema_version": 1, "profile": profile, "status": "fail",
+            "source_revision": "unavailable", "host_teardown": "not_verified",
+            "agent_admission": "not_verified", "failure_stage": "client_environment",
+            "results": [{"target": target, "status": "not_run"} for target in targets],
+        }
+    cleanup = "not_verified"
+    if scratch is not None:
+        try:
+            scratch.lstat()
+        except FileNotFoundError:
+            cleanup = "pass"
+        except OSError:
+            cleanup = "not_verified"
+        else:
+            cleanup = "fail"
+    report["client_scratch_cleanup"] = cleanup
+    if failed or cleanup != "pass":
+        if report["status"] == "pass":
+            report["failure_stage"] = "client_cleanup"
+        else:
+            report.setdefault("failure_stage", "client_cleanup")
+        report["status"] = "fail"
+    return report

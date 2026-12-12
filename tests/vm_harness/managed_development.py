@@ -46,6 +46,10 @@ def evaluate(root, env, source, target):
 
 
 def run(root, env, provenance, scenario, *, retain=False):
+    return managed.finish(root, collect(root, env, provenance, scenario), retain=retain)
+
+
+def collect(root, env, provenance, scenario):
     target = managed.MANAGED_SCENARIOS.get(scenario)
     selection = tuple(item for item in managed.SUITE if item[:2] == (target, scenario))
     if target is None or len(selection) != 1:
@@ -88,4 +92,4 @@ def run(root, env, provenance, scenario, *, retain=False):
         entry["status"] = "fail"
         entry["failure_stage"] = stage
         print(f"FAIL: {target} ({stage})", file=sys.stderr)
-    return managed.finish(root, report, retain=retain)
+    return report
