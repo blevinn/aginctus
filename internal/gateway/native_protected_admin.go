@@ -155,7 +155,7 @@ type protectedWorkloadKey struct {
 }
 
 func (e *protectedExecution) keyRecordPath(workload, alias string) string {
-	return filepath.Join(e.provenance.directory, e.revision.ID+"-"+workload+"-"+alias+"-key.json")
+	return filepath.Join(e.provenance.directory, workload+"-"+alias+"-key.json")
 }
 func ManageLocalProtectedGatewayKey(ctx context.Context, grantPath, operatorPath, workload, model, alias string, revoke bool) (id, keyAlias string, err error) {
 	if !adminAlias.MatchString(workload) || !adminAlias.MatchString(model) || (revoke && !adminAlias.MatchString(alias)) || (!revoke && alias != "") {
@@ -171,7 +171,7 @@ func ManageLocalProtectedGatewayKey(ctx context.Context, grantPath, operatorPath
 	}
 	id = e.session.ID()
 	defer func() { err = errors.Join(err, e.finish(ctx, err == nil)) }()
-	if !slices.Contains(e.candidate.SelectedWorkloads, workload) || e.adminGuard(ctx) != nil {
+	if (!revoke && !slices.Contains(e.candidate.SelectedWorkloads, workload)) || e.adminGuard(ctx) != nil {
 		return id, "", errGatewayAdmin
 	}
 	if !revoke {
@@ -189,7 +189,10 @@ func ManageLocalProtectedGatewayKey(ctx context.Context, grantPath, operatorPath
 			return id, alias, errGatewayAdmin
 		}
 		defer clear(raw)
-		if json.Unmarshal(raw, &key) != nil || key.Revision != e.revision || key.Workload != workload || key.Model != model || key.Alias != alias || !validAdminSecret(key.Key) {
+		if json.Unmarshal(raw, &key) != nil || !e.validKeyRecord(key, workload, model, alias) {
+			return id, alias, errGatewayAdmin
+		}
+		if _, err := os.Lstat(path + ".revoked"); !errors.Is(err, os.ErrNotExist) {
 			return id, alias, errGatewayAdmin
 		}
 		payload["key"] = key.Key
@@ -224,14 +227,9 @@ func ManageLocalProtectedGatewayKey(ctx context.Context, grantPath, operatorPath
 		return id, alias, errGatewayAdmin
 	}
 	if revoke {
-		if err := os.Remove(path); err != nil {
-			return id, alias, errGatewayAdmin
-		}
-		dir, err := os.Open(e.provenance.directory)
-		if err != nil {
-			return id, alias, errGatewayAdmin
-		}
-		if errors.Join(dir.Sync(), dir.Close()) != nil {
+		// Keep the exact private record until separately authorized guest
+		// cleanup. The revocation marker never contains a secret.
+		if writeSuccessorEvidence(path+".revoked", keyRevocation{Revision: e.revision, Workload: workload, Model: model, Alias: alias, Verified: true}) != nil {
 			return id, alias, errGatewayAdmin
 		}
 	}
@@ -239,4 +237,20 @@ func ManageLocalProtectedGatewayKey(ctx context.Context, grantPath, operatorPath
 		return id, alias, errGatewayAdmin
 	}
 	return id, alias, nil
+}
+
+type keyRevocation struct {
+	Revision environment.AcceptedRevision `json:"revision"`
+	Workload string                       `json:"workload"`
+	Model    string                       `json:"model"`
+	Alias    string                       `json:"alias"`
+	Verified bool                         `json:"verified"`
+}
+
+func (e *protectedExecution) validKeyRecord(k protectedWorkloadKey, workload, model, alias string) bool {
+	// Historical keys must remain revocable after promotion or deselection.
+	// The root-protected store is scoped to the same gateway environment.
+	return k.Revision.ValidateIdentity() == nil && k.Revision.ServerID == e.revision.ServerID &&
+		k.Revision.Project == e.revision.Project && k.Revision.EnvironmentID == e.revision.EnvironmentID &&
+		k.Workload == workload && k.Model == model && k.Alias == alias && validAdminSecret(k.Key)
 }

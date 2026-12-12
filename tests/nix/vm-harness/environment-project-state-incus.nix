@@ -476,7 +476,7 @@ pkgs.testers.runNixOSTest {
                 issued = json.loads(machine.succeed(issue + " gateway-client fixture-model", timeout=180))
                 assert issued["verified"] and issued["keyAlias"].startswith("aginctus-")
                 revoke = command + "key-revoke" + args + " gateway-client fixture-model " + shlex.quote(issued["keyAlias"])
-                key_record = f"{gateway_dir}/{revisions[1]['id']}-gateway-client-{issued['keyAlias']}-key.json"
+                key_record = f"{gateway_dir}/gateway-client-{issued['keyAlias']}-key.json"
                 machine.succeed(f"umask 077; jq -er .key {key_record} >{private}/workload-key",
                                 f"incus query '/1.0/operations?recursion=1' >{private}/admin-operations.json",
                                 f"journalctl -u incus.service --no-pager >{private}/admin-incus.log")
@@ -522,9 +522,6 @@ pkgs.testers.runNixOSTest {
                     machine.succeed(f"if grep -Flf {private}/{secret} {private}/admin-operations.json {private}/admin-incus.log {private}/gateway-connect.trace >/dev/null; then exit 1; else test $? -eq 1; fi")
                 machine.succeed(f"incus file push {private}/gateway-model-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
                 machine.fail(revoke)
-                machine.succeed(f"incus file push {private}/gateway-key-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
-                assert json.loads(machine.succeed(revoke, timeout=180))["verified"]
-                machine.fail(f"test -e {key_record}")
             incarnations = [machine.succeed(f"incus list {name} {gateway_scope} --format json | jq -er '.[0].created_at'").strip()
                             for name in (pg, llm)]
             stop = command + "stop" + args
@@ -548,6 +545,8 @@ pkgs.testers.runNixOSTest {
             save(private + "/gateway-parent-candidate.json", parent_candidate)
             next_candidate = json.loads(compact(parent_candidate))
             next_candidate["environment"]["name"] = "testing-successor"
+            next_candidate["selectedWorkloads"] = []  # Historical keys remain revocable after deselection.
+            next_candidate["workloads"] = []
             save(f"{operator_dir}/candidate-1.json", next_candidate)
             machine.succeed(f"chown stateoperator {operator_dir}/candidate-1.json")
             save(private + "/gateway-promotion.json", {"apiVersion": "aginctus.dev/project-promotion-policy/v1alpha1",
@@ -581,6 +580,11 @@ pkgs.testers.runNixOSTest {
             machine.succeed(f"cmp {gateway_dir}/{previous['id']}-postgres.json {conflicting}", f"rm {conflicting}")
             assert json.loads(machine.succeed(carry, timeout=180))["carriedForward"]
             assert json.loads(machine.succeed(carry, timeout=180))["carriedForward"]
+            successor_policy.append({**model_grant, "revisionId": revisions[1]["id"], "operation": "gateway-key-revoke"})
+            save(private + "/gateway-successor-policy.json", {"apiVersion": "aginctus.dev/project-execution-policy/v1alpha1", "grants": successor_policy})
+            machine.succeed(f"incus file push {private}/gateway-successor-policy.json environment-state-service/etc/aginctus/execution.json --project ${protectedProject} --uid 0 --gid 0 --mode 0644")
+            assert json.loads(machine.succeed(revoke, timeout=180))["verified"]
+            machine.succeed(f"test -f {key_record}.revoked")
             assert not json.loads(machine.succeed(command + "start" + args, timeout=320))["result"].get("started")
             assert machine.succeed(sql + shlex.quote("SELECT value FROM wave1_retention")).strip() == "42"
             assert machine.succeed(f"sha256sum {gateway_dir}/delivery.json {gateway_dir}/{previous['id']}-*-runtime.json") == historical
