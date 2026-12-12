@@ -25,7 +25,7 @@ class ManagedDevelopmentTests(unittest.TestCase):
         self.addCleanup(slots.stop)
 
     def test_dirty_checkout_uses_snapshot_not_mutable_worktree(self):
-        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario",))
+        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario", *managed_development.managed.OUTER_GATES))
         record["source_revision"] = "unavailable"
         with (
             patch.object(managed_development, "snapshot", return_value=(SOURCE, test_managed_regression.DIGEST)),
@@ -50,7 +50,7 @@ class ManagedDevelopmentTests(unittest.TestCase):
         self.assertEqual(report["host_teardown"], "not_verified")
 
     def test_clean_revision_receipt_cannot_substitute_for_snapshot(self):
-        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario",))
+        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario", *managed_development.managed.OUTER_GATES))
         with (
             patch.object(managed_development, "snapshot", return_value=(SOURCE, test_managed_regression.DIGEST)),
             patch.object(managed_development, "evaluate", return_value=test_managed_regression.DRV),
@@ -66,7 +66,7 @@ class ManagedDevelopmentTests(unittest.TestCase):
         self.assertEqual(json.loads(stdout.getvalue())["results"][0]["failure_stage"], "receipt")
 
     def test_retains_success_and_interrupted_build_reports(self):
-        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario",))
+        record = test_managed_regression.receipt("native-instance", ("native_instance_scenario", *managed_development.managed.OUTER_GATES))
         record["source_revision"] = "unavailable"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

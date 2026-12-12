@@ -90,6 +90,15 @@ class ManagedRegressionTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 regression.validate_receipt(record, scenario, extra, REVISION, DIGEST)
 
+    def test_native_receipt_requires_outer_driver_gates(self):
+        scenario = "native-instance"
+        extra = ("native_instance_scenario", *regression.OUTER_GATES)
+        for gate in regression.OUTER_GATES:
+            record = receipt(scenario, extra)
+            record["results"] = [item for item in record["results"] if item["id"] != gate]
+            with self.subTest(gate=gate), self.assertRaises(ValueError):
+                regression.validate_receipt(record, scenario, extra, REVISION, DIGEST)
+
     def test_receipt_reader_rejects_duplicate_keys_and_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -145,7 +154,7 @@ class ManagedRegressionTests(unittest.TestCase):
                 regression.store_path(value)
 
     def test_managed_scenario_reuses_receipt_validation(self):
-        record = receipt("native-instance", ("native_instance_scenario",))
+        record = receipt("native-instance", ("native_instance_scenario", *regression.OUTER_GATES))
         with (
             patch.object(regression, "evaluate", return_value=DRV) as evaluate,
             patch.object(regression, "build", return_value=(OUTPUT, "not_verified")),
@@ -185,7 +194,7 @@ class ManagedRegressionTests(unittest.TestCase):
     def test_joined_scenario_has_separate_image_and_gate(self):
         scenario = "native-joined-lifecycle"
         target = "testenv-managed-native-joined-lifecycle"
-        record = receipt(scenario, ("native_joined_lifecycle_scenario",))
+        record = receipt(scenario, ("native_joined_lifecycle_scenario", *regression.OUTER_GATES))
         with (
             patch.object(regression, "evaluate", return_value=DRV) as evaluate,
             patch.object(regression, "build", return_value=(OUTPUT, "not_verified")),
@@ -199,7 +208,7 @@ class ManagedRegressionTests(unittest.TestCase):
         self.assertEqual(json.loads(stdout.getvalue())["results"][0]["receipt"], record)
         with self.assertRaises(ValueError):
             regression.validate_receipt(
-                record, "native-instance", ("native_instance_scenario",), REVISION, DIGEST,
+                record, "native-instance", ("native_instance_scenario", *regression.OUTER_GATES), REVISION, DIGEST,
             )
 
     def test_runner_dispatches_only_fixed_regression(self):

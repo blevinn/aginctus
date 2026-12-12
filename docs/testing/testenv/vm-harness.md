@@ -180,7 +180,16 @@ and retain stage-specific interruption reports. Git provenance capture,
 interruption outside the Nix client stages, abrupt SIGKILL/host loss and
 independent daemon-side cleanup are separate recovery concerns. A cache hit is a successful derivation result
 but remains freshness-unverified; only observed matching test-driver log
-markers support a fresh-run observation. The standalone and independent
+markers support a fresh-run observation. The two native managed fixtures also require driver-side outer teardown gates:
+the live QEMU peer of both driver sockets is pinned with a Linux pidfd,
+both distinct writable fixture disk images are observed open by that peer,
+then the driver shuts down the VM, observes peer exit, removes its own
+disposable state directory and verifies both disk paths absent and a
+sibling sentinel unchanged. These are observations inside the Nix build
+sandbox, not guest assertions. A cached result is not a new observation.
+They do not prove post-daemon sandbox removal, physical storage reclamation,
+or cleanup after cancellation or host loss; `host_teardown` remains
+`not_verified`. The standalone and independent
 recovery results are associated with the evaluated derivation; the recovery
 receipt itself does not embed source identity. Managed receipts must match
 the revision, lock digest, expected scenario and every scoped gate. A failed
