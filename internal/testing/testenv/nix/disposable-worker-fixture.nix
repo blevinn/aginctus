@@ -1,5 +1,5 @@
-# Explicit, heavyweight NixOS test-driver fixture. All Incus and disk
-# mutations occur in the test node, never on the calling host. This is a
+# Explicit, heavyweight NixOS test-driver fixture. Incus mutations occur
+# in the test node; outer disk operations stay in the driver's build sandbox. This is a
 # reviewed fixture, not a general worker launcher or agent admission service.
 {
   self,
@@ -132,6 +132,7 @@ pkgs.testers.runNixOSTest {
       else
         builtins.readFile ./fixture_receipt.py
     )
+    + (pkgs.lib.optionalString (nativeScenario != "") (builtins.readFile ./outer_teardown.py))
     + (pkgs.lib.optionalString (projectAdmission || runtimeResources || offlineNetwork) (
       builtins.readFile ./project_admission_trial.py
     ))
@@ -318,6 +319,14 @@ pkgs.testers.runNixOSTest {
             # cached; the receipt does not assert this invocation created a new VM.
             machine.succeed("printf '%s\\n' " + shlex.quote(json.dumps(public, sort_keys=True)) + " > /tmp/testenv-fixture-receipt.json")
             machine.copy_from_machine("/tmp/testenv-fixture-receipt.json")
+            ${pkgs.lib.optionalString (nativeScenario != "") ''
+              # The guest is no longer consulted after the receipt is copied.
+              # Only the trusted driver can add these outer observations.
+              public["results"].extend(observe_outer_teardown(machine))
+              (machine.out_dir / "testenv-fixture-receipt.json").write_text(
+                  json.dumps(public, sort_keys=True) + "\\n"
+              )
+            ''}
           ''
       }
     '';

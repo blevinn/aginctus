@@ -21,11 +21,13 @@ else:
     import managed_process
     import managed_reports
 
+OUTER_GATES = ("outer_qemu_exit", "outer_disk_paths_absent", "outer_foreign_preserved")
+
 SUITE = (
     ("vm-harness-native-instance", None, ()),
     ("testenv-disposable-worker-fixture", "worker-lifecycle", ()),
-    ("testenv-managed-native-instance", "native-instance", ("native_instance_scenario",)),
-    ("testenv-managed-native-joined-lifecycle", "native-joined-lifecycle", ("native_joined_lifecycle_scenario",)),
+    ("testenv-managed-native-instance", "native-instance", ("native_instance_scenario", *OUTER_GATES)),
+    ("testenv-managed-native-joined-lifecycle", "native-joined-lifecycle", ("native_joined_lifecycle_scenario", *OUTER_GATES)),
     ("testenv-independent-recovery", "independent-recovery", ()),
     ("testenv-payload-transfer", "payload-transfer", ("payload_transfer",)),
     ("testenv-nested-kvm", "nested-kvm", ("nested_kvm_guest_execution",)),
