@@ -71,6 +71,7 @@ class ManagedEnvironmentTests(unittest.TestCase):
 
             def collect(_root, env, _provenance, _scenario):
                 observed.append(Path(env["HOME"]).parent)
+                self.assertEqual(observed[0].parent, runner.managed_environment.managed_capacity.SLOT_ROOT)
                 self.assertTrue(observed[0].is_dir())
                 return {"status": "pass", "host_teardown": "not_verified"}
 
