@@ -20,14 +20,14 @@ else:
 
 def snapshot(root, env):
     result = managed_process.capture_client(
-        ["nix", "flake", "metadata", "--json", "--no-update-lock-file",
+        ["nix", "flake", "archive", "--json", "--no-update-lock-file",
          "--no-write-lock-file", "."],
-        cwd=root, env=env,
+        cwd=root, env=env, timeout=600,
     )
-    metadata = json.loads(result.stdout)
-    if not isinstance(metadata, dict) or not isinstance(metadata.get("path"), str):
+    archive = json.loads(result.stdout)
+    if not isinstance(archive, dict) or not isinstance(archive.get("path"), str):
         raise ValueError("missing Nix source snapshot")
-    source = Path(managed.store_path(metadata["path"]))
+    source = Path(managed.store_path(archive["path"]))
     if source.resolve(strict=True) != source or not source.is_dir():
         raise ValueError("invalid Nix source snapshot")
     lock = source / "flake.lock"
