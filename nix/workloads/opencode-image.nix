@@ -52,6 +52,8 @@ let
             createHome = true;
           };
 
+          systemd.tmpfiles.rules = [ "d /var/lib/aginctus 0755 root root -" ];
+
           environment.systemPackages = [
             herdrPackage
             pkgs.git
