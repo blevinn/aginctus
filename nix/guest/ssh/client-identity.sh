@@ -90,7 +90,9 @@ emit_identity() {
 # it lets the host distinguish "not created yet" from corrupt state.
 inspect_identity() {
   validate_state_paths
-  [[ -f "$manifest" && ! -L "$manifest" ]] || exit 3
+  [[ ! -L "$manifest" ]] || { echo "unsafe ssh identity manifest" >&2; exit 1; }
+  [[ -e "$manifest" ]] || exit 3
+  [[ -f "$manifest" ]] || { echo "unsafe ssh identity manifest" >&2; exit 1; }
   [[ "$(stat -c %u "$manifest")" == "0" ]] || { echo "ssh identity manifest is not root-owned" >&2; exit 1; }
 
   local generation
@@ -110,7 +112,7 @@ ensure_identity() {
   exec 9>"$lock_file"
   flock -x 9
 
-  if [[ -e "$manifest" ]]; then
+  if [[ -e "$manifest" || -L "$manifest" ]]; then
     inspect_identity
     return
   fi

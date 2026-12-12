@@ -147,6 +147,13 @@ pkgs.testers.runNixOSTest {
     rows = json.loads(client.succeed(bare_cli + "machine list --json"))
     assert len(rows) == 1 and rows[0]["enabled"] is False, rows
     client.succeed("test ! -e /var/lib/aginctus/ssh/manifest")
+    # A broken manifest symlink is corrupt state, not an absent identity that
+    # bootstrap may replace. Preserve it when both inspect and ensure fail.
+    client.succeed("ln -s missing /var/lib/aginctus/ssh/manifest")
+    status, _ = client.execute("aginctus-ssh-client-identity inspect")
+    assert status == 1, status
+    client.fail("aginctus-ssh-client-identity ensure")
+    client.succeed("test -L /var/lib/aginctus/ssh/manifest", "rm /var/lib/aginctus/ssh/manifest")
     machine.wait_for_unit("multi-user.target")
 
     # The sshd and herdr services must agree on HERDR_SOCKET_PATH. This
