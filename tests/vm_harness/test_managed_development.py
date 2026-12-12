@@ -1,6 +1,7 @@
 """Hostless checks for development-source managed execution."""
 
 import contextlib
+import hashlib
 import io
 import json
 import subprocess
@@ -93,6 +94,32 @@ class ManagedDevelopmentTests(unittest.TestCase):
                 if interrupted:
                     self.assertEqual(report["results"][0]["failure_stage"], "build")
                 self.assertEqual(report["host_teardown"], "not_verified")
+
+    def test_snapshot_archives_and_checks_materialized_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            lock = source / "flake.lock"
+            lock.write_bytes(b"locked")
+            archive = json.dumps({"path": str(SOURCE), "inputs": {}})
+            with (
+                patch.object(managed_development.managed_process, "capture_client",
+                             return_value=subprocess.CompletedProcess([], 0, archive, "")) as capture,
+                patch.object(managed_development.managed, "store_path", return_value=str(source)) as validate,
+            ):
+                snapshot, digest = managed_development.snapshot(root, {})
+                self.assertEqual(snapshot, source)
+                self.assertEqual(digest, hashlib.sha256(b"locked").hexdigest())
+                validate.assert_called_once_with(str(SOURCE))
+                capture.assert_called_once_with(
+                    ["nix", "flake", "archive", "--json", "--no-update-lock-file", "--no-write-lock-file", "."],
+                    cwd=root, env={}, timeout=600,
+                )
+                lock.unlink()
+                source.rmdir()
+                with self.assertRaises(FileNotFoundError):
+                    managed_development.snapshot(root, {})
 
     def test_snapshot_rejects_non_store_path(self):
         with (
