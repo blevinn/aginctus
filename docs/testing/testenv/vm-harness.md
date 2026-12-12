@@ -183,9 +183,13 @@ but remains freshness-unverified; only observed matching test-driver log
 markers support a fresh-run observation. The two native managed fixtures also require driver-side outer teardown gates:
 the live QEMU peer of both driver sockets is pinned with a Linux pidfd,
 both distinct writable fixture disk images are observed open by that peer,
-then the driver shuts down the VM, observes peer exit, removes its own
+then the driver ends the VM (graceful shutdown for native-instance, forced
+QEMU monitor exit for native-joined-lifecycle), observes peer exit, removes its own
 disposable state directory and verifies both disk paths absent and a
-sibling sentinel unchanged. These are observations inside the Nix build
+sibling sentinel unchanged. The joined fixture requires an additional
+`outer_forced_exit` gate after the guest receipt has been exported; this
+simulates outer guest power loss after scenario completion, not a killed
+launcher or interrupted scenario. These are observations inside the Nix build
 sandbox, not guest assertions. A cached result is not a new observation.
 They do not prove post-daemon sandbox removal, physical storage reclamation,
 or cleanup after cancellation or host loss; `host_teardown` remains

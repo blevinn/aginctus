@@ -99,6 +99,19 @@ class ManagedRegressionTests(unittest.TestCase):
             with self.subTest(gate=gate), self.assertRaises(ValueError):
                 regression.validate_receipt(record, scenario, extra, REVISION, DIGEST)
 
+    def test_forced_outer_exit_gate_is_joined_only(self):
+        scenario = "native-joined-lifecycle"
+        extra = ("native_joined_lifecycle_scenario", *regression.OUTER_GATES, "outer_forced_exit")
+        record = receipt(scenario, extra)
+        regression.validate_receipt(record, scenario, extra, REVISION, DIGEST)
+        record["results"] = [item for item in record["results"] if item["id"] != "outer_forced_exit"]
+        with self.assertRaises(ValueError):
+            regression.validate_receipt(record, scenario, extra, REVISION, DIGEST)
+        native_extra = ("native_instance_scenario", *regression.OUTER_GATES)
+        record = receipt("native-instance", (*native_extra, "outer_forced_exit"))
+        with self.assertRaises(ValueError):
+            regression.validate_receipt(record, "native-instance", native_extra, REVISION, DIGEST)
+
     def test_receipt_reader_rejects_duplicate_keys_and_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -194,7 +207,7 @@ class ManagedRegressionTests(unittest.TestCase):
     def test_joined_scenario_has_separate_image_and_gate(self):
         scenario = "native-joined-lifecycle"
         target = "testenv-managed-native-joined-lifecycle"
-        record = receipt(scenario, ("native_joined_lifecycle_scenario", *regression.OUTER_GATES))
+        record = receipt(scenario, ("native_joined_lifecycle_scenario", *regression.OUTER_GATES, "outer_forced_exit"))
         with (
             patch.object(regression, "evaluate", return_value=DRV) as evaluate,
             patch.object(regression, "build", return_value=(OUTPUT, "not_verified")),
