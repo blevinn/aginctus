@@ -79,6 +79,37 @@ class ManagedProcessTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
         process.stderr.close.assert_called_once()
 
+    def test_diagnostic_stream_preserves_lines_and_reaps(self):
+        process = subprocess.Popen(
+            [sys.executable, "-c",
+             "import sys; sys.stderr.buffer.write(b'first\\n' + b'x' * 9000 + b'\\nlast')"],
+            stderr=subprocess.PIPE, start_new_session=True,
+        )
+        try:
+            chunks = list(managed_process.diagnostic_lines(process, timeout=10))
+            self.assertEqual(b"".join(chunks), b"first\n" + b"x" * 9000 + b"\nlast")
+            self.assertTrue(all(len(chunk) <= 8192 for chunk in chunks))
+            self.assertEqual(process.returncode, 0)
+        finally:
+            managed_process.stop_client(process)
+            process.stderr.close()
+
+    def test_diagnostic_deadline_covers_silent_pipe_and_reap(self):
+        for code in ("import time; time.sleep(60)",
+                     "import os, time; os.close(2); time.sleep(60)"):
+            with self.subTest(code=code):
+                process = subprocess.Popen(
+                    [sys.executable, "-c", code], stderr=subprocess.PIPE,
+                    start_new_session=True,
+                )
+                try:
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        list(managed_process.diagnostic_lines(process, timeout=0.2))
+                finally:
+                    managed_process.stop_client(process)
+                    process.stderr.close()
+                self.assertIsNotNone(process.returncode)
+
     def test_sigterm_translates_to_interrupt_and_restores_handler(self):
         previous = signal.getsignal(signal.SIGTERM)
         with self.assertRaises(KeyboardInterrupt), managed_process.interrupt_on_term():

@@ -160,7 +160,10 @@ Remove old managed report directories as needed; no automatic pruning of
 other worktrees or Nix store objects is performed. During the managed build
 stage, interrupting the launcher (SIGINT or SIGTERM) requests cancellation
 of its own isolated local build-client process group, with bounded TERM/KILL
-waiting. The runner records failure, not success. This does not establish
+waiting. In addition to the Nix command's timeout wrapper, the launcher
+bounds diagnostic-pipe reads and client reaping by one monotonic deadline.
+A stalled diagnostic consumer or daemon-side work is outside that local
+wait bound. The runner records failure, not success. This does not establish
 that daemon-owned builders or VMs have stopped; do not kill host Nix or
 Incus processes to compensate. Source archiving and derivation evaluation also use bounded local clients
 and retain stage-specific interruption reports. Git provenance capture,
