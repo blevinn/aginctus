@@ -80,7 +80,7 @@ let
   environmentCandidateSpec = environmentSchema.render cfg.environmentCandidate;
 in
 {
-  imports = [ ./egress-firewall.nix ];
+  imports = [ ./egress-firewall.nix ./native-gateway-relay.nix ];
   options.services.aginctus = {
     enable = mkEnableOption "Aginctus host integration";
 

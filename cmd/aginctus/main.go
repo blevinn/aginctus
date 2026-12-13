@@ -17,6 +17,8 @@ import (
 )
 
 func main() {
+	if len(os.Args)>=3 && os.Args[1]=="internal" && os.Args[2]=="gateway-relay-preflight" {os.Exit(runGatewayRelay(os.Args[3:],true))}
+	if len(os.Args)>=3 && os.Args[1]=="serve" && os.Args[2]=="gateway-relay" {os.Exit(runGatewayRelay(os.Args[3:],false))}
 	if len(os.Args) >= 3 && os.Args[1] == "internal" && os.Args[2] == "gateway-protected-republish" {
 		os.Exit(runProtectedGatewayRepublish(os.Args[3:]))
 	}

@@ -221,3 +221,23 @@ nonsecret immutable incarnation-specific receipt after verified readback;
 all older receipts remain historical. Normal publication never authorizes
 replacement merely from a stale receipt. No single-service image upgrade,
 root removal, volume creation or startup occurs in this operation.
+
+### Native workload-facing relay (opt-in)
+
+Keep PostgreSQL and LiteLLM on the existing private pair-only bridge. A
+separately administered NixOS socket bound to the logical workload bridge
+and its private IPv4 address forwards only the client-facing Responses,
+chat-completions and models routes to a fixed observed LiteLLM IPv4 on port
+4000. The unprivileged socket-activated role has no Incus or state credentials;
+a separate root-only preflight checks current accepted placement, exact host
+bridge policy, project network exclusions, image provenance and running
+instances. No host firewall rule is installed or opened automatically. The
+operator must independently permit only the intended interface, ensure fixed
+address assignment and exclude unrelated bridge/admin writers, and stop the
+socket and service before changing revisions, placement or addresses. This is
+point-in-time preflight, not continuous topology fencing. HTTP is plaintext
+on these trusted project/administrator bridges as in the previous workflow;
+this is not cross-tenant confidentiality or public exposure. Scoped workload
+keys, not relay source IP, authorize inference. No admin API, arbitrary target,
+CONNECT, redirect or provider access is granted. Do not activate in production
+until installed VM denial, identity and application tests pass.
